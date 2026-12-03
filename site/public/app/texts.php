@@ -85,7 +85,7 @@ return [
         'download_beta' => 'Бета-версия бесплатна, но это временно: после беты приложение станет платным.',
         'download_upgrade_context' => 'Если установленная версия подписана другим ключом:',
         'download_upgrade_notice' => 'Для установки обновления необходимо удалить старую версию приложения.',
-        'download_upgrade_backup' => 'Перед удалением экспортируйте проекты в файлы .mps: локальные данные приложения могут быть удалены. Официальная сборка 1.6 с релизным ключом совместима по подписи с 1.5 и 1.5.1.',
+        'download_upgrade_backup' => 'Перед удалением экспортируйте проекты в файлы .mps: локальные данные приложения могут быть удалены. Сборка 1.6 подписана новым ключом.',
         'download_changes_h' => 'Что нового в 1.6',
         'download_changes' => [
             'Синтезатор в стиле Serum: 10 волновых таблиц, 6 режимов деформации фазы (Sync, Bend, PWM, FM, Quantize, Fold), фильтры Notch/Comb/Formant, Mod Env, LFO 2/3, матрица модуляции, встроенный рэк эффектов и 6 новых пресетов.',
@@ -252,7 +252,7 @@ return [
         'download_beta' => 'The beta is free, but only for now: after the beta the app will be paid.',
         'download_upgrade_context' => 'If the installed version was signed with a different key:',
         'download_upgrade_notice' => 'To install the update, you must uninstall the old version of the app.',
-        'download_upgrade_backup' => 'Before uninstalling, export projects to .mps files: local app data may be deleted. Official release-signed 1.6 builds share the same signing key as 1.5 and 1.5.1.',
+        'download_upgrade_backup' => 'Before uninstalling, export projects to .mps files: local app data may be deleted. Version 1.6 is signed with a new key.',
         'download_changes_h' => 'What’s new in 1.6',
         'download_changes' => [
             'Serum-style wavetable synth: 10 wavetables, 6 phase warp modes (Sync, Bend, PWM, FM, Quantize, Fold), Notch/Comb/Formant filters, Mod Env, LFO 2/3, 4-slot mod matrix, built-in stereo FX rack and 6 new presets.',
