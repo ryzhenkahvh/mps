@@ -40,6 +40,12 @@ class Prefs(context: Context) {
     var noteNotation by mutableStateOf(enumOf("noteNotation", NoteNotation.LETTERS))
         private set
 
+    /** Piano roll grid contrast (0 = soft, 0.5 = default, 1 = high). */
+    var rollGridContrast by androidx.compose.runtime.mutableFloatStateOf(
+        sp.getFloat("rollGridContrast", 0.5f).coerceIn(0f, 1f)
+    )
+        private set
+
     /** The choices of the last export, offered again next time. */
     var exportFormat by mutableStateOf(enumOf("exportFormat", ExportFormat.WAV))
         private set
@@ -84,6 +90,11 @@ class Prefs(context: Context) {
     fun updateTheme(value: ThemeMode) { theme = value; sp.edit().putString("theme", value.name).apply() }
     fun updateOrientation(value: OrientationMode) { orientation = value; sp.edit().putString("orientation", value.name).apply() }
     fun updateNoteNotation(value: NoteNotation) { noteNotation = value; sp.edit().putString("noteNotation", value.name).apply() }
+    fun updateRollGridContrast(value: Float) {
+        val clamped = value.coerceIn(0f, 1f)
+        rollGridContrast = clamped
+        sp.edit().putFloat("rollGridContrast", clamped).apply()
+    }
     fun updateExport(format: ExportFormat, kbps: Int) {
         exportFormat = format
         exportKbps = kbps

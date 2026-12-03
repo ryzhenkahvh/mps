@@ -636,19 +636,47 @@ private fun SoundLibraryBrowser(studio: Studio, modifier: Modifier = Modifier) {
 
     val allEntries = remember(studio.sounds, res) {
         val out = ArrayList<LibraryEntry>()
-        val playableTypes = listOf(Devices.SYNTH, FmSynth.TYPE, StringSynth.TYPE, DrumSynth.TYPE)
-        for (type in playableTypes) {
+        val synthName = res.getString(Devices.SYNTH.nameRes)
+        val synthPresets = Presets.forType(Devices.SYNTH.id)
+        // Put Serum presets right at the top of the library so they are immediately discoverable
+        val orderedSynth = synthPresets.filter { it.categoryRes == R.string.cat_serum } +
+            synthPresets.filter { it.categoryRes != R.string.cat_serum }
+        for (preset in orderedSynth) {
+            val pName = if (preset.nameRes != 0) res.getString(preset.nameRes) else preset.id
+            val catName = if (preset.categoryRes != 0) res.getString(preset.categoryRes) else ""
+            out += LibraryEntry.PresetItem(
+                key = "preset:${Devices.SYNTH.id}:${preset.id}",
+                typeId = Devices.SYNTH.id,
+                preset = preset,
+                title = pName,
+                subtitle = if (catName.isNotEmpty()) "$synthName · $catName" else synthName,
+                isSerum = preset.categoryRes == R.string.cat_serum,
+            )
+        }
+        val drumTypeName = res.getString(DrumSynth.TYPE.nameRes)
+        val drumNames = res.getStringArray(R.array.arr_drum_types)
+        drumNames.forEachIndexed { idx, drumName ->
+            out += LibraryEntry.PresetItem(
+                key = "drum:$idx",
+                typeId = DrumSynth.TYPE_ID,
+                preset = Preset("drum_$idx", 0, 0, DrumSynth.defaultsFor(idx)),
+                title = drumName,
+                subtitle = drumTypeName,
+                isSerum = false,
+            )
+        }
+        for (type in listOf(FmSynth.TYPE, StringSynth.TYPE)) {
             val typeName = res.getString(type.nameRes)
             for (preset in Presets.forType(type.id)) {
-                val pName = res.getString(preset.nameRes)
-                val catName = res.getString(preset.categoryRes)
+                val pName = if (preset.nameRes != 0) res.getString(preset.nameRes) else preset.id
+                val catName = if (preset.categoryRes != 0) res.getString(preset.categoryRes) else ""
                 out += LibraryEntry.PresetItem(
                     key = "preset:${type.id}:${preset.id}",
                     typeId = type.id,
                     preset = preset,
                     title = pName,
-                    subtitle = "$typeName · $catName",
-                    isSerum = preset.categoryRes == R.string.cat_serum,
+                    subtitle = if (catName.isNotEmpty()) "$typeName · $catName" else typeName,
+                    isSerum = false,
                 )
             }
         }
@@ -662,7 +690,7 @@ private fun SoundLibraryBrowser(studio: Studio, modifier: Modifier = Modifier) {
                 subtitle = "$len · $chMode",
             )
         }
-        out
+        out.distinctBy { it.key }
     }
 
     val filtered = remember(allEntries, query, category) {
@@ -839,7 +867,7 @@ private fun SoundLibraryBrowser(studio: Studio, modifier: Modifier = Modifier) {
                                     typeId = entry.typeId,
                                     name = entry.title.take(24),
                                     params = entry.preset.params,
-                                    presetId = entry.preset.id,
+                                    presetId = if (entry.typeId == DrumSynth.TYPE_ID) null else entry.preset.id,
                                     targetChannelId = selectedChannel?.id,
                                     patternId = patternId,
                                     placeDefaultPattern = placePattern,

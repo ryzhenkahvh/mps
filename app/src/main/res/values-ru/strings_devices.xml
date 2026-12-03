@@ -2,8 +2,8 @@
 <!-- Названия инструментов, эффектов, их параметров и пресетов. -->
 <resources>
     <!-- Инструменты -->
-    <string name="dev_synth">Синтезатор</string>
-    <string name="dev_synth_desc">Два аналоговых или вейвтейбл-осциллятора, морфинг таблиц, унисон, фильтры, огибающие и LFO.</string>
+    <string name="dev_synth">Serum / Синтезатор</string>
+    <string name="dev_synth_desc">Синтезатор в стиле Serum: 10 волновых таблиц, 6 режимов Warp, 7 фильтров, матрица модуляции и встроенный FX-рэк.</string>
     <string name="dev_drum">Ударные</string>
     <string name="dev_drum_desc">Бочка, снейр, клэп, хэты и другое. Каждый звук настраивается.</string>
     <string name="dev_sampler">Сэмплер</string>

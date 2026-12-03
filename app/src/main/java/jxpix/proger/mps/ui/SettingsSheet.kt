@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
@@ -89,6 +91,39 @@ fun SettingsSheet(studio: Studio, onDismiss: () -> Unit, onLanguageChanged: () -
             height = 38.dp,
             equalWidth = true,
         )
+        Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(R.string.set_roll_grid_contrast),
+                    Modifier.weight(1f),
+                    color = c.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                    "${(prefs.rollGridContrast * 100f).roundToInt()}%",
+                    color = c.accent,
+                    fontSize = 13.sp,
+                    style = jxpix.proger.mps.ui.theme.NumberStyle,
+                )
+            }
+            Text(
+                stringResource(R.string.set_roll_grid_contrast_desc),
+                color = c.textDim,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+            )
+            Slider(
+                value = prefs.rollGridContrast,
+                onValueChange = { prefs.updateRollGridContrast(it) },
+                valueRange = 0f..1f,
+                colors = SliderDefaults.colors(
+                    thumbColor = c.accent,
+                    activeTrackColor = c.accent,
+                    inactiveTrackColor = c.surfaceHigh,
+                ),
+            )
+        }
         SwitchRow(stringResource(R.string.set_intro), stringResource(R.string.set_intro_desc), prefs.intro) { prefs.updateIntro(it) }
 
         // ---- language

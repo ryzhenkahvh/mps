@@ -102,7 +102,7 @@ import kotlin.math.roundToInt
 private const val LOW_PITCH = 12     // C0
 private const val HIGH_PITCH = 119   // B8
 private const val ROWS = HIGH_PITCH - LOW_PITCH + 1
-internal val KEY_WIDTH = 46.dp
+internal val KEY_WIDTH = 56.dp
 private val RULER_HEIGHT = 24.dp
 private val ROW_HEIGHT = 22.dp
 
@@ -366,6 +366,22 @@ fun PianoRollTab(studio: Studio) {
                 moreSheet = false
             }
             SwitchRow(stringResource(R.string.ghost_notes), null, ui.rollGhosts) { ui.rollGhosts = it }
+            Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text(stringResource(R.string.set_roll_grid_contrast), Modifier.weight(1f), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text("${(studio.prefs.rollGridContrast * 100f).roundToInt()}%", color = c.accent, fontSize = 13.sp, style = NumberStyle)
+                }
+                Slider(
+                    value = studio.prefs.rollGridContrast,
+                    onValueChange = { studio.prefs.updateRollGridContrast(it) },
+                    valueRange = 0f..1f,
+                    colors = androidx.compose.material3.SliderDefaults.colors(
+                        thumbColor = c.accent,
+                        activeTrackColor = c.accent,
+                        inactiveTrackColor = c.surfaceHigh,
+                    ),
+                )
+            }
             SheetItem(stringResource(R.string.zoom_in), { view.pxPerTick *= 1.5f }, icon = Ic.ZoomIn)
             SheetItem(stringResource(R.string.zoom_out), { view.pxPerTick /= 1.5f }, icon = Ic.ZoomOut)
             SheetDivider()
@@ -796,6 +812,15 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
             val bottom = size.height
             val thin = 1f * dp
 
+            val gridContrast = studio.prefs.rollGridContrast.coerceIn(0f, 1f)
+            val rowShadeBoost = (gridContrast - 0.5f) * 2f // -1..+1
+            val hLineMinorAlpha = (0.08f + 0.44f * gridContrast).coerceIn(0.05f, 0.7f)
+            val hLineMidAlpha = (0.22f + 0.55f * gridContrast).coerceIn(0.12f, 0.9f)
+            val hLineOctaveAlpha = (0.45f + 0.55f * gridContrast).coerceIn(0.3f, 1f)
+            val vLineStepAlpha = (0.22f + 0.68f * gridContrast).coerceIn(0.15f, 0.95f)
+            val vLineBeatAlpha = (0.35f + 0.60f * gridContrast).coerceIn(0.25f, 0.98f)
+            val vLineBarAlpha = (0.55f + 0.45f * gridContrast).coerceIn(0.45f, 1f)
+
             clipRect(keyW, rulerH, right, bottom) {
                 // rows
                 val firstRow = (sy / rowH).toInt().coerceAtLeast(0)
@@ -804,24 +829,33 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                     val pitch = HIGH_PITCH - r
                     val y = rulerH + r * rowH - sy
                     if (keyMask == 0) {
-                        drawRect(if (isBlackKey(pitch)) c.rowBlack else c.rowWhite, Offset(keyW, y), Size(gridW, rowH))
+                        val black = isBlackKey(pitch)
+                        drawRect(if (black) c.rowBlack else c.rowWhite, Offset(keyW, y), Size(gridW, rowH))
+                        if (black && rowShadeBoost > 0f) {
+                            val tint = if (c.dark) Color.Black else Color(0xFF4A1830)
+                            drawRect(tint.copy(alpha = (if (c.dark) 0.45f else 0.08f) * rowShadeBoost), Offset(keyW, y), Size(gridW, rowH))
+                        } else if (!black && rowShadeBoost > 0f && c.dark) {
+                            drawRect(Color.White.copy(alpha = 0.05f * rowShadeBoost), Offset(keyW, y), Size(gridW, rowH))
+                        }
                     } else {
                         // With a key chosen the stripes show the key instead of the black keys (those are still
                         // on the keyboard at the left): its notes are light, the others dark, the tonic is marked.
                         val inKey = Scales.contains(keyMask, pitch)
                         drawRect(if (inKey) c.rowWhite else c.rowBlack, Offset(keyW, y), Size(gridW, rowH))
-                        // the two shades of the theme are close: the rows of the key are told apart a little more
-                        // (lifted on the dark theme, the others dimmed on the light one)
+                        val shadeFactor = 0.6f + 0.8f * gridContrast
                         if (c.dark) {
-                            if (inKey) drawRect(c.text.copy(alpha = 0.075f), Offset(keyW, y), Size(gridW, rowH))
+                            if (inKey) drawRect(c.text.copy(alpha = (0.075f * shadeFactor).coerceAtMost(0.18f)), Offset(keyW, y), Size(gridW, rowH))
                         } else if (!inKey) {
-                            drawRect(c.text.copy(alpha = 0.05f), Offset(keyW, y), Size(gridW, rowH))
+                            drawRect(c.text.copy(alpha = (0.05f * shadeFactor).coerceAtMost(0.14f)), Offset(keyW, y), Size(gridW, rowH))
                         }
                         if (inKey && (pitch - keyRoot) % 12 == 0) drawRect(c.accent.copy(alpha = 0.2f), Offset(keyW, y), Size(gridW, rowH))
                     }
                     val semitone = pitch % 12
-                    if (semitone == 0) drawLine(c.lineStrong, Offset(keyW, y + rowH), Offset(right, y + rowH), thin)
-                    else if (semitone == 5) drawLine(c.line, Offset(keyW, y + rowH), Offset(right, y + rowH), thin)
+                    when (semitone) {
+                        0 -> drawLine(c.lineStrong.copy(alpha = hLineOctaveAlpha), Offset(keyW, y + rowH), Offset(right, y + rowH), if (gridContrast > 0.7f) 1.4f * dp else thin)
+                        5 -> drawLine(c.lineStrong.copy(alpha = hLineMidAlpha), Offset(keyW, y + rowH), Offset(right, y + rowH), thin)
+                        else -> drawLine(c.lineStrong.copy(alpha = hLineMinorAlpha), Offset(keyW, y + rowH), Offset(right, y + rowH), thin)
+                    }
                 }
                 // vertical grid: the finest lines that are still comfortably apart
                 val snap = model.snap
@@ -836,9 +870,9 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                 while (t <= lastTick) {
                     val x = keyW + t * px - sx
                     when {
-                        t % ticksPerBar == 0 -> drawLine(c.lineStrong, Offset(x, rulerH), Offset(x, bottom), 1.5f * dp)
-                        t % PPQ == 0 -> drawLine(c.lineStrong.copy(alpha = 0.6f), Offset(x, rulerH), Offset(x, bottom), thin)
-                        else -> drawLine(c.line, Offset(x, rulerH), Offset(x, bottom), thin)
+                        t % ticksPerBar == 0 -> drawLine(c.lineStrong.copy(alpha = vLineBarAlpha), Offset(x, rulerH), Offset(x, bottom), if (gridContrast > 0.7f) 2f * dp else 1.5f * dp)
+                        t % PPQ == 0 -> drawLine(c.lineStrong.copy(alpha = vLineBeatAlpha), Offset(x, rulerH), Offset(x, bottom), thin)
+                        else -> drawLine(c.line.copy(alpha = vLineStepAlpha), Offset(x, rulerH), Offset(x, bottom), thin)
                     }
                     t += unit
                 }
@@ -967,33 +1001,56 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                 val firstRow = (sy / rowH).toInt().coerceAtLeast(0)
                 val lastRow = min(ROWS - 1, ((sy + gridH) / rowH).toInt())
                 labelPaint.textAlign = Paint.Align.RIGHT
-                labelPaint.isFakeBoldText = false
                 val notation = studio.prefs.noteNotation
-                labelPaint.textSize = (if (notation == NoteNotation.SOLFEGE) 8.5f else 10f) * dp * fontScale
                 val keyLine = Color(0x33000000)
+                val blackKeyW = keyW * 0.64f
                 for (r in firstRow..lastRow) {
                     val pitch = HIGH_PITCH - r
                     val y = rulerH + r * rowH - sy
                     val black = isBlackKey(pitch)
                     if (pitch == pressedKey) {
-                        drawRect(c.accent, Offset(0f, y), Size(if (black) keyW * 0.64f else keyW, rowH))
+                        drawRect(c.accent, Offset(0f, y), Size(if (black) blackKeyW else keyW, rowH))
                     } else if (black) {
-                        drawRoundRect(c.keyBlack, Offset(-4f * dp, y + thin), Size(keyW * 0.64f + 4f * dp, rowH - 2 * thin), CornerRadius(3f * dp))
+                        drawRoundRect(c.keyBlack, Offset(-4f * dp, y + thin), Size(blackKeyW + 4f * dp, rowH - 2 * thin), CornerRadius(3f * dp))
                     }
                     val semitone = pitch % 12
                     if (semitone == 0 || semitone == 5) drawLine(keyLine, Offset(0f, y + rowH), Offset(keyW, y + rowH), thin)
-                    if (semitone == 0) {
-                        labelPaint.color = if (pitch == pressedKey) Color.White.toArgb() else 0xFF6B5A63.toInt()
-                        drawContext.canvas.nativeCanvas.drawText(Fmt.note(pitch, notation, resources), keyW - 4f * dp, y + rowH * 0.7f, labelPaint)
+                    else drawLine(Color(0x16000000), Offset(0f, y + rowH), Offset(keyW, y + rowH), thin)
+
+                    val noteText = Fmt.note(pitch, notation, resources)
+                    if (black) {
+                        labelPaint.isFakeBoldText = false
+                        labelPaint.color = if (pitch == pressedKey) Color.White.toArgb() else 0xFFF3E2EB.toInt()
+                        val baseSize = (if (notation == NoteNotation.SOLFEGE) 7.5f else 8.5f) * dp * fontScale
+                        labelPaint.textSize = baseSize
+                        val maxTextW = (blackKeyW - 5f * dp).coerceAtLeast(8f)
+                        val measured = labelPaint.measureText(noteText)
+                        if (measured > maxTextW) labelPaint.textSize = baseSize * (maxTextW / measured)
+                        drawContext.canvas.nativeCanvas.drawText(noteText, blackKeyW - 3f * dp, y + rowH * 0.72f, labelPaint)
+                    } else {
+                        val isOctaveC = semitone == 0
+                        labelPaint.isFakeBoldText = isOctaveC
+                        labelPaint.color = when {
+                            pitch == pressedKey -> Color.White.toArgb()
+                            isOctaveC -> 0xFF2D1924.toInt()
+                            else -> 0xFF6B5A63.toInt()
+                        }
+                        val baseSize = (if (notation == NoteNotation.SOLFEGE) 8.2f else 9.5f) * dp * fontScale
+                        labelPaint.textSize = baseSize
+                        val maxTextW = (keyW - 8f * dp).coerceAtLeast(10f)
+                        val measured = labelPaint.measureText(noteText)
+                        if (measured > maxTextW) labelPaint.textSize = baseSize * (maxTextW / measured)
+                        drawContext.canvas.nativeCanvas.drawText(noteText, keyW - 4.5f * dp, y + rowH * 0.72f, labelPaint)
                     }
                     if (pitch == channel.rootNote && pitch != pressedKey) {
-                        drawCircle(c.accent, 3f * dp, Offset(keyW - (if (semitone == 0) 28f else 9f) * dp, y + rowH / 2))
+                        drawCircle(c.accent, 2.8f * dp, Offset(5f * dp, y + rowH / 2))
                     }
                     // the keys that belong to the song's key carry a line along their edge
                     if (keyMask != 0 && Scales.contains(keyMask, pitch) && pitch != pressedKey) {
                         drawRect(c.accent.copy(alpha = if ((pitch - keyRoot) % 12 == 0) 1f else 0.5f), Offset(keyW - 3f * dp, y + thin), Size(3f * dp, rowH - 2 * thin))
                     }
                 }
+                labelPaint.isFakeBoldText = false
             }
             drawLine(c.lineStrong, Offset(keyW, 0f), Offset(keyW, bottom), thin)
             drawRect(c.surface, Offset(0f, 0f), Size(keyW - thin / 2, rulerH - thin / 2))

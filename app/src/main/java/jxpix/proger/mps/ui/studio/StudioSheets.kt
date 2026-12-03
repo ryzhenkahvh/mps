@@ -7,6 +7,8 @@ import jxpix.proger.mps.audio.Mp3Encoder
 import jxpix.proger.mps.audio.ExportFormat
 import android.os.SystemClock
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Arrangement
@@ -18,15 +20,18 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -426,8 +431,44 @@ fun AddChannelSheet(studio: Studio, onDismiss: () -> Unit, onCreated: (Int) -> U
         return
     }
 
+    DisposableEffect(Unit) { onDispose { studio.previewSound(null) } }
+
     AppSheet(onDismiss, title = stringResource(R.string.add_channel_title)) {
+        Text(
+            stringResource(R.string.add_tap_preview_hint),
+            Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            color = c.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+        )
         SheetItem(stringResource(R.string.sounds_title), { fromSounds = true }, icon = Ic.Library, description = stringResource(R.string.sounds_add_channel_desc))
+
+        // Serum wavetable section right near the top so it is always easy to find
+        val serumPresets = remember { Presets.synth.filter { it.categoryRes == R.string.cat_serum } }
+        if (serumPresets.isNotEmpty()) {
+            SheetDivider()
+            SheetLabel(stringResource(R.string.add_serum_section))
+            Text(stringResource(R.string.add_serum_desc), Modifier.padding(horizontal = 20.dp), color = c.textDim, fontSize = 12.sp, lineHeight = 16.sp)
+            FlowRow(
+                Modifier.padding(horizontal = 16.dp, vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                for (preset in serumPresets) {
+                    val name = stringResource(preset.nameRes)
+                    val key = "add:${Devices.SYNTH.id}:${preset.id}"
+                    SoundPreviewChip(
+                        title = name,
+                        playing = studio.previewingSound == key,
+                        onPlay = { studio.auditionPreset(key, Devices.SYNTH.id, preset.params) },
+                        onSelect = {
+                            val cut = preset.categoryRes == R.string.cat_bass
+                            create(Devices.SYNTH.id, name, preset.params, preset.id, if (cut) 0 else 0)
+                        },
+                    )
+                }
+            }
+        }
+
         SheetDivider()
         SheetLabel(stringResource(R.string.dev_drum))
         Text(stringResource(R.string.dev_drum_desc), Modifier.padding(horizontal = 20.dp), color = c.textDim, fontSize = 12.sp, lineHeight = 16.sp)
@@ -436,17 +477,24 @@ fun AddChannelSheet(studio: Studio, onDismiss: () -> Unit, onCreated: (Int) -> U
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             drumNames.forEachIndexed { type, name ->
-                Chip(name, {
-                    val cut = if (type == DrumSynth.HAT || type == DrumSynth.OPEN_HAT) 1 else 0
-                    create(Devices.DRUM.id, name, DrumSynth.defaultsFor(type), null, cut)
-                })
+                val params = remember(type) { DrumSynth.defaultsFor(type) }
+                val key = "add:${Devices.DRUM.id}:$type"
+                SoundPreviewChip(
+                    title = name,
+                    playing = studio.previewingSound == key,
+                    onPlay = { studio.auditionPreset(key, Devices.DRUM.id, params) },
+                    onSelect = {
+                        val cut = if (type == DrumSynth.HAT || type == DrumSynth.OPEN_HAT) 1 else 0
+                        create(Devices.DRUM.id, name, params, null, cut)
+                    },
+                )
             }
         }
 
         SheetDivider()
         SheetLabel(stringResource(R.string.dev_synth))
         Text(stringResource(R.string.dev_synth_desc), Modifier.padding(horizontal = 20.dp), color = c.textDim, fontSize = 12.sp, lineHeight = 16.sp)
-        val byCategory = remember { Presets.synth.groupBy { it.categoryRes } }
+        val byCategory = remember { Presets.synth.filter { it.categoryRes != R.string.cat_serum }.groupBy { it.categoryRes } }
         for ((category, list) in byCategory) {
             Text(
                 stringResource(category), Modifier.padding(start = 20.dp, top = 10.dp), color = c.text, fontSize = 13.sp,
@@ -458,7 +506,13 @@ fun AddChannelSheet(studio: Studio, onDismiss: () -> Unit, onCreated: (Int) -> U
             ) {
                 for (preset in list) {
                     val name = stringResource(preset.nameRes)
-                    Chip(name, { create(Devices.SYNTH.id, name, preset.params, preset.id) })
+                    val key = "add:${Devices.SYNTH.id}:${preset.id}"
+                    SoundPreviewChip(
+                        title = name,
+                        playing = studio.previewingSound == key,
+                        onPlay = { studio.auditionPreset(key, Devices.SYNTH.id, preset.params) },
+                        onSelect = { create(Devices.SYNTH.id, name, preset.params, preset.id) },
+                    )
                 }
             }
         }
@@ -474,7 +528,13 @@ fun AddChannelSheet(studio: Studio, onDismiss: () -> Unit, onCreated: (Int) -> U
             ) {
                 for (preset in remember(type) { Presets.forType(type.id) }) {
                     val name = stringResource(preset.nameRes)
-                    Chip(name, { create(type.id, name, preset.params, preset.id) })
+                    val key = "add:${type.id}:${preset.id}"
+                    SoundPreviewChip(
+                        title = name,
+                        playing = studio.previewingSound == key,
+                        onPlay = { studio.auditionPreset(key, type.id, preset.params) },
+                        onSelect = { create(type.id, name, preset.params, preset.id) },
+                    )
                 }
             }
         }
@@ -488,5 +548,53 @@ fun AddChannelSheet(studio: Studio, onDismiss: () -> Unit, onCreated: (Int) -> U
         SheetItem(stringResource(R.string.dev_audio), {
             create(Devices.AUDIO_TYPE_ID, audioName, null, null)
         }, icon = Ic.Mic, description = stringResource(R.string.dev_audio_desc))
+    }
+}
+
+/** Pill with a dedicated preview play/stop button on the left and channel creation on tap. */
+@Composable
+private fun SoundPreviewChip(
+    title: String,
+    playing: Boolean,
+    onPlay: () -> Unit,
+    onSelect: () -> Unit,
+) {
+    val c = Mps.colors
+    Row(
+        Modifier
+            .heightIn(min = 38.dp)
+            .clip(RoundedCornerShape(19.dp))
+            .background(if (playing) c.accentSoft else c.surfaceHigh)
+            .border(1.dp, if (playing) c.accent else c.line, RoundedCornerShape(19.dp)),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            Modifier
+                .padding(start = 4.dp)
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(if (playing) c.accent else c.accentSoft)
+                .clickable(role = Role.Button, onClick = onPlay)
+                .semantics {
+                    contentDescription = title
+                },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                if (playing) Ic.Stop else Ic.Play,
+                null,
+                Modifier.size(16.dp),
+                tint = if (playing) c.onAccent else c.accent,
+            )
+        }
+        Text(
+            title,
+            Modifier
+                .clickable(role = Role.Button, onClick = onSelect)
+                .padding(start = 8.dp, end = 14.dp, top = 8.dp, bottom = 8.dp),
+            color = c.text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }

@@ -266,12 +266,20 @@ fun Keyboard(studio: Studio, channel: Channel, firstPitch: Int, whiteKeys: Int, 
             if (inScale(pitch)) {
                 drawCircle(if (on) Color.White else if (isRoot(pitch)) c.accent else c.accent.copy(alpha = 0.4f), dot, Offset(x + w / 2, size.height - 30.dp.toPx()))
             }
-            if (pitch % 12 == 0) {
-                labelPaint.color = if (on) Color.White.toArgb() else 0xFF8A7780.toInt()
-                val text = Fmt.note(pitch, notation, res)
-                labelPaint.textSize = (if (notation == NoteNotation.SOLFEGE) 9.5f else 11f).dp.toPx() * fontScale
-                drawContext.canvas.nativeCanvas.drawText(text, x + w / 2, size.height - 10.dp.toPx(), labelPaint)
+            val isOctaveC = pitch % 12 == 0
+            labelPaint.color = when {
+                on -> Color.White.toArgb()
+                isOctaveC -> 0xFF3E2934.toInt()
+                else -> 0xFF8A7780.toInt()
             }
+            labelPaint.isFakeBoldText = isOctaveC
+            val text = Fmt.note(pitch, notation, res)
+            var ts = (if (notation == NoteNotation.SOLFEGE) 9.5f else 10.5f).dp.toPx() * fontScale
+            labelPaint.textSize = ts
+            val maxW = (w - 4.dp.toPx()).coerceAtLeast(8f)
+            val measured = labelPaint.measureText(text)
+            if (measured > maxW) labelPaint.textSize = ts * (maxW / measured)
+            drawContext.canvas.nativeCanvas.drawText(text, x + w / 2, size.height - 9.dp.toPx(), labelPaint)
         }
         for (i in 0 until whiteKeys - 1) {
             val pitch = firstPitch + (i / 7) * 12 + whites[i % 7] + 1
@@ -280,8 +288,20 @@ fun Keyboard(studio: Studio, channel: Channel, firstPitch: Int, whiteKeys: Int, 
             val on = pitch in pressed
             drawRoundRect(if (on) color else c.keyBlack, Offset(x, -radius.y), Size(blackW, blackH + radius.y), radius)
             if (!on) drawRoundRect(Color.White.copy(alpha = 0.10f), Offset(x + blackW * 0.18f, blackH * 0.08f), Size(blackW * 0.64f, blackH * 0.8f), radius)
-            if (inScale(pitch)) drawCircle(if (on) Color.White else if (isRoot(pitch)) c.accent else Color.White.copy(alpha = 0.55f), dot, Offset(x + blackW / 2, blackH - 16.dp.toPx()))
+            if (inScale(pitch)) drawCircle(if (on) Color.White else if (isRoot(pitch)) c.accent else Color.White.copy(alpha = 0.55f), dot, Offset(x + blackW / 2, blackH - 22.dp.toPx()))
+            if (blackW >= 15.dp.toPx()) {
+                val text = Fmt.note(pitch, notation, res)
+                labelPaint.isFakeBoldText = false
+                labelPaint.color = if (on) Color.White.toArgb() else 0xFFEEDBE4.toInt()
+                val ts = (if (notation == NoteNotation.SOLFEGE) 7.5f else 8.5f).dp.toPx() * fontScale
+                labelPaint.textSize = ts
+                val maxW = (blackW - 3.dp.toPx()).coerceAtLeast(6f)
+                val measured = labelPaint.measureText(text)
+                if (measured > maxW) labelPaint.textSize = ts * (maxW / measured)
+                drawContext.canvas.nativeCanvas.drawText(text, x + blackW / 2, blackH - 7.dp.toPx(), labelPaint)
+            }
         }
+        labelPaint.isFakeBoldText = false
     }
 }
 

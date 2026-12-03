@@ -726,4 +726,9 @@
     <string name="lib_place_hit">Add 1-bar hit / step pattern</string>
     <string name="lib_added_toast">Added “%1$s” → %2$s</string>
     <string name="lib_import_sound">Import audio file</string>
+    <string name="set_roll_grid_contrast">Note grid contrast</string>
+    <string name="set_roll_grid_contrast_desc">Adjust visibility of grid lines and note rows in the piano roll</string>
+    <string name="add_serum_section">Serum (Wavetable)</string>
+    <string name="add_serum_desc">Serum-style wavetable presets with Warp, dual LFOs, mod matrix and built-in FX. Tap ▶ to preview.</string>
+    <string name="add_tap_preview_hint">Tap ▶ on any sound to preview before adding</string>
 </resources>

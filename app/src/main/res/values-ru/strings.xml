@@ -731,4 +731,9 @@
     <string name="lib_place_hit">Добавить базовый ритм / ноту</string>
     <string name="lib_added_toast">Добавлено «%1$s» → %2$s</string>
     <string name="lib_import_sound">Импорт аудио</string>
+    <string name="set_roll_grid_contrast">Контрастность сетки нот</string>
+    <string name="set_roll_grid_contrast_desc">Яркость линий сетки и полос клавиш в пианоролле</string>
+    <string name="add_serum_section">Serum (Wavetable)</string>
+    <string name="add_serum_desc">Пресеты в стиле Serum: 10 волновых таблиц, Warp, матрица модуляции и FX. Нажмите ▶ для прослушивания.</string>
+    <string name="add_tap_preview_hint">Нажмите ▶ рядом с любым звуком для прослушивания</string>
 </resources>

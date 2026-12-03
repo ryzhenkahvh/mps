@@ -2,8 +2,8 @@
 <!-- Names of instruments, effects, their parameters and presets. -->
 <resources>
     <!-- Instruments -->
-    <string name="dev_synth">Synth</string>
-    <string name="dev_synth_desc">Two virtual-analog or wavetable oscillators, morphing tables, unison, filters, envelopes and an LFO.</string>
+    <string name="dev_synth">Serum / Synth</string>
+    <string name="dev_synth_desc">Serum-style wavetable &amp; analog synth: 10 tables, 6 warp modes, 7 filters, mod matrix and built-in FX rack.</string>
     <string name="dev_drum">Drum</string>
     <string name="dev_drum_desc">Kick, snare, clap, hats and more. Tune each one to taste.</string>
     <string name="dev_sampler">Sampler</string>
