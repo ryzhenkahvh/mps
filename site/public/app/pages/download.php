@@ -28,7 +28,7 @@ layout(t('download_title'), t('download_description'), static function () use ($
       </div>
     <?php endif; ?>
 
-    <?php if ($apk && version_compare($apk['version'] ?: '0', '1.5.1', '>=')): ?>
+    <?php if ($apk && version_compare($apk['version'] ?: '0', '1.6', '>=')): ?>
       <h2><?= e(t('download_changes_h')) ?></h2>
       <ul class="steps">
         <?php foreach (Site::list('download_changes') as $change): ?>

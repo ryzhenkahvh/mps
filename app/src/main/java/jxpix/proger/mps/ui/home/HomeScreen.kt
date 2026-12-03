@@ -300,6 +300,12 @@ private fun CommunityCard(studio: Studio) {
 private fun ChangesSheet(onDismiss: () -> Unit) {
     val c = Mps.colors
     AppSheet(onDismiss, title = stringResource(R.string.home_whats_new)) {
+        Text("1.6", Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
+            color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+        for (id in listOf(R.string.changes_16_serum, R.string.changes_16_glide, R.string.changes_16_notation, R.string.changes_16_hub)) {
+            Text("• " + stringResource(id), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 9.dp),
+                color = c.text, fontSize = 14.sp, lineHeight = 20.sp)
+        }
         Text("1.5.1", Modifier.padding(horizontal = 20.dp, vertical = 8.dp).semantics { heading() },
             color = c.accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
         for (id in listOf(R.string.changes_151_grid, R.string.changes_151_knife, R.string.changes_151_workflow, R.string.changes_151_community)) {

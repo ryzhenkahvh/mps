@@ -1,5 +1,23 @@
 # История изменений / Changelog
 
+## 1.6 — бета / beta
+
+### Русский
+- Полифонический синтезатор обновлён в стиле Serum: 10 волновых таблиц, 6 режимов деформации фазы (Sync, Bend, PWM, FM, Quantize, Fold), фильтры Notch/Comb/Formant, огибающая Mod Env, LFO 2 и LFO 3, матрица модуляции на 4 слота и встроенный стерео-рэк эффектов (Distortion, Chorus, Delay, Reverb), а также 6 новых Serum-пресетов.
+- Ноты слайда (FL-стиль) и настраиваемый глайд/вибрато в Piano Roll, плюс переключатель «Обрывать себя» (Cut itself) на канале.
+- Нумерация октав как в FL Studio (нота 60 = C5) и переключатель нотации в настройках: буквы (C, D, E) или сольфеджио (До, Ре, Ми).
+- Единый хаб «Звуки» (переключатель «В проекте» / «Библиотека» с поиском, фильтрами по категориям, предпрослушиванием и маршрутизацией на канал и паттерн).
+- Выдвижная живая клавиатура и пэды прямо внутри Piano Roll вместо отдельной вкладки.
+- Единый розовый акцент оформления для всех плагинов и эффектов в редакторе канала.
+
+### English
+- Upgraded PolySynth into a Serum-style wavetable engine: 10 wavetables, 6 phase warp modes (Sync, Bend, PWM, FM, Quantize, Fold), Notch/Comb/Formant filters, Mod Env, LFO 2 & LFO 3, 4-slot modulation matrix, built-in stereo FX rack (Distortion, Chorus, Delay, Reverb), and 6 Serum presets.
+- FL-style slide notes with configurable pitch glide speed/curve/vibrato in Piano Roll, plus a per-channel “Cut itself” toggle.
+- FL-style octave numbering (MIDI 60 = C5) and a Settings toggle between letter notation (C, D, E) and solfege (Do, Re, Mi / До, Ре, Ми).
+- Unified “Sounds” hub (Rack / Library switcher with search, category filters, instant auditioning, and direct channel + pattern routing).
+- Collapsible live keyboard and drum pads drawer integrated inside Piano Roll instead of a separate bottom tab.
+- Unified pink theme accent across all plugin and effect controls in Channel Editor.
+
 ## 1.5.1 — бета / beta
 
 ### Русский

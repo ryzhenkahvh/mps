@@ -27,6 +27,10 @@
     <string name="home_community_browse">Explore</string>
     <string name="home_account_action">Create account / Sign in</string>
     <string name="home_whats_new">What’s new</string>
+    <string name="changes_16_serum">Serum-style synth: 10 wavetables, 6 warp modes, Notch/Comb/Formant filters, Mod Env, LFO 2/3, 4-slot mod matrix, built-in FX rack and 6 new presets.</string>
+    <string name="changes_16_glide">FL-style slide notes, custom pitch glide curves &amp; vibrato in Piano Roll, plus per-channel “Cut itself”.</string>
+    <string name="changes_16_notation">FL-style octave numbering (C5) with a Settings toggle for letter (C, D, E) or solfege note names.</string>
+    <string name="changes_16_hub">Unified Sounds hub (Rack + searchable Library) and collapsible live keyboard/pads drawer inside Piano Roll.</string>
     <string name="changes_151_grid">Grid: switch snap off or choose fine and triplet divisions; move and resize selected notes and clips by grid step or by one tick.</string>
     <string name="changes_151_knife">Knife: tap to split notes and audio clips. Pattern clips cannot yet be cut with the knife.</string>
     <string name="changes_151_workflow">Choose the length of new notes independently; improved grid navigation, pattern boundaries and preset search.</string>
