@@ -51,11 +51,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jxpix.proger.mps.R
 import jxpix.proger.mps.model.Channel
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.Scales
 import jxpix.proger.mps.model.isBlackKey
-import jxpix.proger.mps.model.noteName
 import jxpix.proger.mps.studio.RecordMode
 import jxpix.proger.mps.studio.Studio
+import jxpix.proger.mps.ui.Fmt
 import jxpix.proger.mps.ui.Ic
 import jxpix.proger.mps.ui.components.AppSheet
 import jxpix.proger.mps.ui.components.Chip
@@ -107,7 +108,7 @@ fun KeysTab(studio: Studio) {
                 Spacer(Modifier.weight(1f))
                 // the key belongs to the song: the same one is marked in the piano roll
                 Chip(
-                    keyName(p, LocalResources.current) ?: stringResource(R.string.key_title),
+                    keyName(p, LocalResources.current, studio.prefs.noteNotation) ?: stringResource(R.string.key_title),
                     { scaleSheet = true }, selected = p.scale != 0, icon = Ic.Magic, maxWidth = 190.dp,
                 )
             }
@@ -175,7 +176,9 @@ fun Keyboard(studio: Studio, channel: Channel, firstPitch: Int, whiteKeys: Int, 
     var pressed by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val held = remember { HashMap<PointerId, Int>() }
     val labelPaint = remember { Paint(Paint.ANTI_ALIAS_FLAG) }
-    val description = stringResource(R.string.keys_keyboard) + " " + noteName(firstPitch)
+    val res = LocalResources.current
+    val notation = studio.prefs.noteNotation
+    val description = stringResource(R.string.keys_keyboard) + " " + Fmt.note(firstPitch, notation, res)
 
     // nothing may keep sounding when the keyboard goes away (tab switch, octave change)
     DisposableEffect(channel.id, firstPitch) {
@@ -265,7 +268,9 @@ fun Keyboard(studio: Studio, channel: Channel, firstPitch: Int, whiteKeys: Int, 
             }
             if (pitch % 12 == 0) {
                 labelPaint.color = if (on) Color.White.toArgb() else 0xFF8A7780.toInt()
-                drawContext.canvas.nativeCanvas.drawText(noteName(pitch), x + w / 2, size.height - 10.dp.toPx(), labelPaint)
+                val text = Fmt.note(pitch, notation, res)
+                labelPaint.textSize = (if (notation == NoteNotation.SOLFEGE) 9.5f else 11f).dp.toPx() * fontScale
+                drawContext.canvas.nativeCanvas.drawText(text, x + w / 2, size.height - 10.dp.toPx(), labelPaint)
             }
         }
         for (i in 0 until whiteKeys - 1) {
@@ -282,7 +287,7 @@ fun Keyboard(studio: Studio, channel: Channel, firstPitch: Int, whiteKeys: Int, 
 
 /** 4×4 pads: every pad plays one channel, so a whole drum kit can be played with the fingers. */
 @Composable
-private fun PadGrid(studio: Studio) {
+internal fun PadGrid(studio: Studio) {
     val c = Mps.colors
     val channels = studio.project.channels.filter { !it.isAudio }.take(16)
     if (channels.isEmpty()) return

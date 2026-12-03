@@ -17,6 +17,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -27,8 +28,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jxpix.proger.mps.R
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.Project
 import jxpix.proger.mps.model.Scales
+import jxpix.proger.mps.model.notePitchName
 import jxpix.proger.mps.studio.Studio
 import jxpix.proger.mps.ui.components.AppSheet
 import jxpix.proger.mps.ui.components.SheetItem
@@ -45,10 +48,11 @@ private val SCALE_NAMES = intArrayOf(
 /** The order the scales are offered in: the two everybody knows first, their relatives next. */
 private val SCALE_ORDER = intArrayOf(0, 1, 2, 6, 7, 8, 9, 10, 11, 3, 4, 5)
 
-/** "A minor"; null when the song has no key. */
-internal fun keyName(p: Project, res: Resources): String? {
+/** "A minor" / "Ля минор"; null when the song has no key. */
+internal fun keyName(p: Project, res: Resources, notation: NoteNotation = NoteNotation.LETTERS): String? {
     if (p.scale <= 0 || p.scale >= SCALE_NAMES.size) return null
-    return Scales.NOTE_NAMES[((p.keyRoot % 12) + 12) % 12] + " " + res.getString(SCALE_NAMES[p.scale]).lowercase()
+    val solfege = if (notation == NoteNotation.SOLFEGE) res.getStringArray(R.array.arr_solfege_notes) else null
+    return notePitchName(p.keyRoot, notation, solfege) + " " + res.getString(SCALE_NAMES[p.scale]).lowercase()
 }
 
 /**
@@ -59,6 +63,9 @@ internal fun keyName(p: Project, res: Resources): String? {
 internal fun KeySheet(studio: Studio, onDismiss: () -> Unit) {
     val c = Mps.colors
     val p = studio.project
+    val notation = studio.prefs.noteNotation
+    val res = LocalResources.current
+    val solfege = if (notation == NoteNotation.SOLFEGE) res.getStringArray(R.array.arr_solfege_notes) else null
     AppSheet(onDismiss, title = stringResource(R.string.key_title)) {
         Text(
             stringResource(R.string.key_desc), Modifier.padding(start = 20.dp, end = 20.dp, bottom = 6.dp),
@@ -67,7 +74,8 @@ internal fun KeySheet(studio: Studio, onDismiss: () -> Unit) {
         if (p.scale != 0) {
             SheetLabel(stringResource(R.string.scale_root))
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Scales.NOTE_NAMES.forEachIndexed { i, name ->
+                for (i in 0 until 12) {
+                    val name = notePitchName(i, notation, solfege)
                     val on = p.keyRoot == i
                     Box(
                         Modifier
@@ -88,7 +96,7 @@ internal fun KeySheet(studio: Studio, onDismiss: () -> Unit) {
                             },
                         contentAlignment = Alignment.Center,
                     ) {
-                        Text(name, color = if (on) c.onAccent else c.text, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(name, color = if (on) c.onAccent else c.text, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }

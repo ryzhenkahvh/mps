@@ -3,12 +3,18 @@ package jxpix.proger.mps.ui.studio
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
+import jxpix.proger.mps.engine.dsp.FastMath
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.Scales
 import jxpix.proger.mps.model.snapNotesToKey
+import jxpix.proger.mps.studio.RecordMode
 import jxpix.proger.mps.ui.Fmt
+import jxpix.proger.mps.ui.components.Segmented
+import jxpix.proger.mps.ui.components.SheetLabel
 import kotlin.math.abs
 import android.graphics.Paint
 import androidx.compose.animation.rememberSplineBasedDecay
@@ -71,7 +77,6 @@ import jxpix.proger.mps.model.MAX_PATTERN_BARS
 import jxpix.proger.mps.model.Note
 import jxpix.proger.mps.model.Pattern
 import jxpix.proger.mps.model.isBlackKey
-import jxpix.proger.mps.model.noteName
 import jxpix.proger.mps.model.doublePattern
 import jxpix.proger.mps.model.setNotes
 import jxpix.proger.mps.model.updatePattern
@@ -118,18 +123,20 @@ fun PianoRollTab(studio: Studio) {
     var snapSheet by remember { mutableStateOf(false) }
     var noteLengthSheet by remember { mutableStateOf(false) }
     var gridTools by remember { mutableStateOf(false) }
+    var glideSheet by remember { mutableStateOf(false) }
     var moreSheet by remember { mutableStateOf(false) }
     var keySheet by remember { mutableStateOf(false) }
     var generatorSheet by remember { mutableStateOf(false) }
     val res = LocalResources.current
+    val notation = studio.prefs.noteNotation
     val rollSnapName = if (ui.rollSnap == 1) stringResource(R.string.grid_snap_off) else snapLabel(ui.rollSnap)
 
     val notes = if (channel == null) emptyList() else pattern.notesOf(channel.id)
     val selected = remember(notes, ui.rollSelection) {
         if (ui.rollSelection.isEmpty()) emptySet() else ui.rollSelection.intersect(notes.toSet())
     }
-    LaunchedEffect(pattern.id, channel?.id) { ui.rollSelection = emptySet(); gridTools = false }
-    LaunchedEffect(selected.isEmpty()) { if (selected.isEmpty()) gridTools = false }
+    LaunchedEffect(pattern.id, channel?.id) { ui.rollSelection = emptySet(); gridTools = false; glideSheet = false }
+    LaunchedEffect(selected.isEmpty()) { if (selected.isEmpty()) { gridTools = false; glideSheet = false } }
 
     /** Changes the selected notes and keeps them selected. */
     fun mapSelected(key: String?, f: (Note) -> Note) {
@@ -153,6 +160,13 @@ fun PianoRollTab(studio: Studio) {
             }
             Spacer(Modifier.width(6.dp))
             Chip(rollSnapName, { snapSheet = true }, icon = Ic.Grid)
+            IconBtn(
+                Ic.Piano, stringResource(R.string.roll_keyboard),
+                { ui.rollKeyboard = !ui.rollKeyboard },
+                modifier = Modifier.semantics { this.selected = ui.rollKeyboard },
+                tint = if (ui.rollKeyboard) c.onAccent else c.text,
+                background = if (ui.rollKeyboard) c.accent else Color.Transparent,
+            )
             IconBtn(Ic.Cut, stringResource(R.string.grid_knife), {
                 ui.rollKnife = !ui.rollKnife
                 if (ui.rollKnife) studio.message = res.getString(R.string.grid_knife_notes_hint)
@@ -177,13 +191,19 @@ fun PianoRollTab(studio: Studio) {
             }
             RollCanvas(studio, pattern, channel, notes, selected, Modifier.weight(1f).fillMaxWidth())
             if (ui.rollAutomation) AutomationLane(studio, pattern, channel)
+            if (ui.rollKeyboard) {
+                RollKeyboardDrawer(studio, channel, onKey = { keySheet = true })
+            }
             if (selected.isNotEmpty()) {
+                val hasGlide = selected.any { it.slide || it.glideFrom >= 0 || it.glideRateHz > 0f || it.glideSpeed != 1f || it.glideCurve != 0f }
                 SelectionBar(
                     count = selected.size,
                     velocity = selected.sumOf { it.velocity.toDouble() }.toFloat() / selected.size,
                     onVelocity = { v -> mapSelected("velocity") { it.copy(velocity = v) } },
                     onVelocityEnd = { studio.commit() },
                     onGridTools = { gridTools = true },
+                    hasGlide = hasGlide,
+                    onGlide = { glideSheet = true },
                     pan = selected.sumOf { it.pan.toDouble() }.toFloat() / selected.size,
                     onPan = { v -> mapSelected("note-pan") { it.copy(pan = v) } },
                     onTranspose = { d ->
@@ -269,6 +289,16 @@ fun PianoRollTab(studio: Studio) {
             onDismiss = { gridTools = false },
         )
     }
+    if (glideSheet && channel != null && selected.isNotEmpty()) {
+        NoteGlideSheet(
+            selected = selected,
+            channel = channel,
+            notation = notation,
+            onUpdate = { key, f -> mapSelected(key, f) },
+            onCommit = { studio.commit() },
+            onDismiss = { glideSheet = false },
+        )
+    }
     if (keySheet) KeySheet(studio) { keySheet = false }
     if (generatorSheet) GeneratorSheet(studio) { generatorSheet = false }
     if (moreSheet && channel != null) {
@@ -317,7 +347,7 @@ fun PianoRollTab(studio: Studio) {
             SheetItem(stringResource(R.string.key_title), {
                 moreSheet = false
                 keySheet = true
-            }, icon = Ic.Piano, description = keyName(studio.project, res) ?: stringResource(R.string.key_none))
+            }, icon = Ic.Piano, description = keyName(studio.project, res, notation) ?: stringResource(R.string.key_none))
             SheetItem(stringResource(R.string.key_snap), {
                 val before = studio.project
                 if (before.scale == 0) {
@@ -356,6 +386,8 @@ private fun SelectionBar(
     onVelocity: (Float) -> Unit,
     onVelocityEnd: () -> Unit,
     onGridTools: () -> Unit,
+    hasGlide: Boolean,
+    onGlide: () -> Unit,
     pan: Float,
     onPan: (Float) -> Unit,
     onTranspose: (Int) -> Unit,
@@ -393,7 +425,12 @@ private fun SelectionBar(
                     textAlign = TextAlign.End,
                 )
             }
-            IconBtn(Ic.Grid, stringResource(R.string.grid_tools), onGridTools, size = 40.dp)
+            IconBtn(
+                Ic.Curve, stringResource(R.string.glide_settings), onGlide, size = 38.dp,
+                tint = if (hasGlide) c.onAccent else c.text,
+                background = if (hasGlide) c.accent else Color.Transparent,
+            )
+            IconBtn(Ic.Grid, stringResource(R.string.grid_tools), onGridTools, size = 38.dp)
         }
         Row(
             Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
@@ -825,6 +862,7 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                 val radius = CornerRadius(4f * dp)
                 val gripColor = (if (c.dark) Color.Black else Color.White).copy(alpha = 0.55f)
                 val panMark = if (c.dark) Color.White else Color.Black
+                val glidePath = Path()
                 for (n in notes) {
                     val x0 = keyW + n.start * px - sx
                     val x1 = x0 + n.length * px
@@ -834,7 +872,54 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                     val w = max(3f * dp, x1 - x0 - thin)
                     val topLeft = Offset(x0 + thin / 2, y + thin)
                     val rect = Size(w, rowH - 2 * thin)
-                    drawRoundRect(color.copy(alpha = 0.4f + 0.6f * n.velocity.coerceIn(0f, 1f)), topLeft, rect, radius)
+                    val baseAlpha = 0.4f + 0.6f * n.velocity.coerceIn(0f, 1f)
+                    drawRoundRect(
+                        if (n.slide) color.copy(alpha = baseAlpha * 0.72f) else color.copy(alpha = baseAlpha),
+                        topLeft, rect, radius,
+                    )
+                    if (n.slide) {
+                        // FL-style diagonal glide guide to carrier note (when overlapping) + slide triangle
+                        val carrier = notes.lastOrNull {
+                            !it.slide && it !== n && n.start >= it.start && n.start < it.end
+                        }
+                        if (carrier != null && carrier.pitch != n.pitch) {
+                            val cy = rowTop(carrier.pitch) + rowH * 0.5f
+                            val ty = y + rowH * 0.5f
+                            drawLine(
+                                color.copy(alpha = 0.65f),
+                                Offset(x0 + thin, cy),
+                                Offset(x1 - thin, ty),
+                                1.5f * dp,
+                            )
+                        }
+                        if (w >= 10f * dp) {
+                            val tri = min(9f * dp, min(w * 0.4f, rowH * 0.5f))
+                            val tx = x0 + w - tri - 3f * dp
+                            val ty = y + rowH - 3f * dp
+                            glidePath.reset()
+                            glidePath.moveTo(tx, ty)
+                            glidePath.lineTo(tx + tri, ty)
+                            glidePath.lineTo(tx + tri, ty - tri)
+                            glidePath.close()
+                            drawPath(glidePath, Color.White.copy(alpha = 0.9f))
+                        }
+                    } else if ((n.glideFrom >= 0 && n.glideFrom != n.pitch) || n.glideRateHz > 0f) {
+                        // Draw pitch-glide curve preview inside the note
+                        if (w >= 14f * dp) {
+                            val steps = 10
+                            glidePath.reset()
+                            val yBot = y + rowH - 4f * dp
+                            val yTop = y + 4f * dp
+                            for (i in 0..steps) {
+                                val t = i.toFloat() / steps
+                                val b = FastMath.glideBias(t, n.glideCurve)
+                                val pxCurve = x0 + 3f * dp + t * (w - 6f * dp)
+                                val pyCurve = yBot + (yTop - yBot) * b
+                                if (i == 0) glidePath.moveTo(pxCurve, pyCurve) else glidePath.lineTo(pxCurve, pyCurve)
+                            }
+                            drawPath(glidePath, Color.White.copy(alpha = 0.78f), style = Stroke(1.5f * dp))
+                        }
+                    }
                     if (n.pan != 0f && w >= 8f * dp) {
                         // a note that sits to one side carries a mark at that end
                         val mark = min(4f * dp, w / 3f)
@@ -883,7 +968,8 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                 val lastRow = min(ROWS - 1, ((sy + gridH) / rowH).toInt())
                 labelPaint.textAlign = Paint.Align.RIGHT
                 labelPaint.isFakeBoldText = false
-                labelPaint.textSize = 10f * dp * fontScale
+                val notation = studio.prefs.noteNotation
+                labelPaint.textSize = (if (notation == NoteNotation.SOLFEGE) 8.5f else 10f) * dp * fontScale
                 val keyLine = Color(0x33000000)
                 for (r in firstRow..lastRow) {
                     val pitch = HIGH_PITCH - r
@@ -898,7 +984,7 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
                     if (semitone == 0 || semitone == 5) drawLine(keyLine, Offset(0f, y + rowH), Offset(keyW, y + rowH), thin)
                     if (semitone == 0) {
                         labelPaint.color = if (pitch == pressedKey) Color.White.toArgb() else 0xFF6B5A63.toInt()
-                        drawContext.canvas.nativeCanvas.drawText(noteName(pitch), keyW - 4f * dp, y + rowH * 0.7f, labelPaint)
+                        drawContext.canvas.nativeCanvas.drawText(Fmt.note(pitch, notation, resources), keyW - 4f * dp, y + rowH * 0.7f, labelPaint)
                     }
                     if (pitch == channel.rootNote && pitch != pressedKey) {
                         drawCircle(c.accent, 3f * dp, Offset(keyW - (if (semitone == 0) 28f else 9f) * dp, y + rowH / 2))
@@ -931,3 +1017,218 @@ private fun RollCanvas(studio: Studio, pattern: Pattern, channel: Channel, notes
         }
     }
 }
+
+/**
+ * Collapsible live piano keyboard (or 4x4 drum pads) embedded inside the Piano Roll so users can
+ * audition or record notes without leaving the editor.
+ */
+@Composable
+private fun RollKeyboardDrawer(studio: Studio, channel: Channel, onKey: () -> Unit) {
+    val c = Mps.colors
+    val ui = studio.ui
+    val p = studio.project
+    val res = LocalResources.current
+    val notation = studio.prefs.noteNotation
+    val short = isShortScreen()
+    val pads = ui.padsMode ?: channel.isDrum
+    Column(Modifier.fillMaxWidth().background(c.surface)) {
+        Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
+        Row(
+            Modifier.fillMaxWidth().height(38.dp).padding(horizontal = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Segmented(
+                listOf(stringResource(R.string.keys_keyboard), stringResource(R.string.keys_pads)),
+                if (pads) 1 else 0,
+                { ui.padsMode = it == 1 },
+                height = 30.dp,
+            )
+            if (!pads) {
+                Spacer(Modifier.width(6.dp))
+                IconBtn(Ic.Remove, stringResource(R.string.octave_down), { ui.octave = max(0, ui.octave - 1) }, enabled = ui.octave > 0, size = 32.dp)
+                Text(
+                    "${stringResource(R.string.octave)} ${ui.octave}",
+                    Modifier.width(68.dp),
+                    color = c.text,
+                    fontSize = 12.sp,
+                    style = NumberStyle,
+                    textAlign = TextAlign.Center,
+                    maxLines = 1,
+                )
+                IconBtn(Ic.Add, stringResource(R.string.octave_up), { ui.octave = min(7, ui.octave + 1) }, enabled = ui.octave < 7, size = 32.dp)
+                Spacer(Modifier.weight(1f))
+                Chip(
+                    keyName(p, res, notation) ?: stringResource(R.string.key_title),
+                    onKey,
+                    selected = p.scale != 0,
+                    icon = Ic.Magic,
+                    maxWidth = 140.dp,
+                )
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
+            IconBtn(Ic.ExpandMore, stringResource(R.string.roll_keyboard), { ui.rollKeyboard = false }, size = 32.dp)
+        }
+        if (studio.recordMode == RecordMode.NOTES) {
+            Text(
+                stringResource(if (studio.countingIn) R.string.count_in else R.string.recording_notes),
+                Modifier.fillMaxWidth().padding(bottom = 2.dp),
+                color = c.record,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+            )
+        }
+        BoxWithConstraints(
+            Modifier
+                .fillMaxWidth()
+                .height(if (short) 96.dp else if (pads) 140.dp else 118.dp)
+                .padding(start = 8.dp, end = 8.dp, bottom = 8.dp),
+        ) {
+            if (pads) {
+                PadGrid(studio)
+            } else {
+                val whiteKeys = (maxWidth / 44.dp).toInt().coerceIn(7, 22)
+                val scale = if (p.scale <= 0 || p.scale >= Scales.count) null else Scales.steps[p.scale]
+                Keyboard(studio, channel, (ui.octave + 1) * 12, whiteKeys, scale, p.keyRoot, Modifier.fillMaxSize())
+            }
+        }
+    }
+}
+
+/**
+ * Per-note glide / slide / vibrato editor sheet (FL Studio-style slide notes + custom pitch glide
+ * curve and vibrato rate).
+ */
+@Composable
+private fun NoteGlideSheet(
+    selected: Set<Note>,
+    channel: Channel,
+    notation: NoteNotation,
+    onUpdate: (String?, (Note) -> Note) -> Unit,
+    onCommit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val c = Mps.colors
+    val res = LocalResources.current
+    val first = selected.firstOrNull() ?: return
+    val isSlide = selected.all { it.slide }
+    val glideFrom = first.glideFrom
+    val glideSpeed = first.glideSpeed
+    val glideRate = first.glideRateHz
+    val glideCurve = first.glideCurve
+
+    AppSheet(onDismiss, title = stringResource(R.string.glide_settings) + " · " + channel.name) {
+        SwitchRow(
+            stringResource(R.string.glide_slide),
+            stringResource(R.string.glide_from_auto),
+            isSlide,
+        ) { on ->
+            onUpdate(null) { it.copy(slide = on) }
+        }
+
+        if (!isSlide) {
+            SheetDivider()
+            SheetLabel(stringResource(R.string.glide_from))
+            val fromLabel = if (glideFrom < 0) stringResource(R.string.off) else Fmt.note(glideFrom, notation, res)
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Chip(
+                    stringResource(R.string.off),
+                    { onUpdate(null) { it.copy(glideFrom = -1) } },
+                    selected = glideFrom < 0,
+                )
+                Spacer(Modifier.width(8.dp))
+                IconBtn(
+                    Ic.Remove, stringResource(R.string.semitone_down),
+                    {
+                        onUpdate("glide-from") { n ->
+                            val cur = if (n.glideFrom < 0) n.pitch else n.glideFrom
+                            n.copy(glideFrom = (cur - 1).coerceIn(LOW_PITCH, HIGH_PITCH))
+                        }
+                    },
+                    background = c.surfaceHigh, size = 38.dp,
+                )
+                Text(
+                    fromLabel, Modifier.weight(1f), color = c.text, fontSize = 15.sp,
+                    style = NumberStyle, textAlign = TextAlign.Center,
+                )
+                IconBtn(
+                    Ic.Add, stringResource(R.string.semitone_up),
+                    {
+                        onUpdate("glide-from") { n ->
+                            val cur = if (n.glideFrom < 0) n.pitch else n.glideFrom
+                            n.copy(glideFrom = (cur + 1).coerceIn(LOW_PITCH, HIGH_PITCH))
+                        }
+                    },
+                    background = c.surfaceHigh, size = 38.dp,
+                )
+            }
+        }
+
+        SheetDivider()
+        SheetLabel(stringResource(R.string.glide_speed))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val speedLabel = String.format(java.util.Locale.ROOT, "%.2fx", glideSpeed.coerceIn(0.25f, 4f))
+            Slider(
+                value = glideSpeed.coerceIn(0.25f, 4f),
+                onValueChange = { v -> onUpdate("glide-speed") { it.copy(glideSpeed = v) } },
+                valueRange = 0.25f..4f,
+                onValueChangeFinished = onCommit,
+                colors = sliderColors(),
+                modifier = Modifier.weight(1f),
+            )
+            Text(speedLabel, Modifier.width(68.dp), color = c.text, fontSize = 13.sp, style = NumberStyle, textAlign = TextAlign.End)
+        }
+
+        SheetLabel(stringResource(R.string.glide_curve))
+        val curvePreset = when {
+            glideCurve < -0.25f -> 0
+            glideCurve > 0.25f -> 2
+            else -> 1
+        }
+        Segmented(
+            listOf(
+                stringResource(R.string.glide_curve_fast),
+                stringResource(R.string.glide_curve_linear),
+                stringResource(R.string.glide_curve_late),
+            ),
+            curvePreset,
+            { idx ->
+                val v = when (idx) {
+                    0 -> -0.65f
+                    2 -> 0.65f
+                    else -> 0f
+                }
+                onUpdate(null) { it.copy(glideCurve = v) }
+            },
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth(),
+            height = 38.dp,
+            equalWidth = true,
+        )
+
+        SheetDivider()
+        SheetLabel(stringResource(R.string.glide_rate))
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val rateLabel = if (glideRate <= 0.1f) stringResource(R.string.off) else String.format(java.util.Locale.ROOT, "%.1f Hz", glideRate)
+            Slider(
+                value = glideRate.coerceIn(0f, 14f),
+                onValueChange = { v -> onUpdate("glide-vib") { it.copy(glideRateHz = if (v < 0.3f) 0f else v) } },
+                valueRange = 0f..14f,
+                onValueChangeFinished = onCommit,
+                colors = sliderColors(),
+                modifier = Modifier.weight(1f),
+            )
+            Text(rateLabel, Modifier.width(68.dp), color = c.text, fontSize = 13.sp, style = NumberStyle, textAlign = TextAlign.End)
+        }
+    }
+}
+

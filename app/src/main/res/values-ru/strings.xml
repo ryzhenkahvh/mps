@@ -62,7 +62,7 @@
     <string name="time_signature">Долей в такте</string>
     <string name="count_in">Приготовьтесь…</string>
     <string name="recording_notes">Запись нот</string>
-    <string name="tab_rack">Каналы</string>
+    <string name="tab_rack">Звуки</string>
     <string name="tab_piano">Ноты</string>
     <string name="tab_playlist">Плейлист</string>
     <string name="tab_mixer">Микшер</string>
@@ -265,6 +265,8 @@
     <string name="sample_meta">%1$.2f с · %2$d Гц · %3$s</string>
     <string name="mono">моно</string>
     <string name="stereo">стерео</string>
+    <string name="cut_itself">Обрывать себя (Cut itself)</string>
+    <string name="cut_itself_hint">Каждая новая нота этого канала глушит предыдущую (удобно для 808 и баса).</string>
     <string name="cut_group">Группа отсечения</string>
     <string name="cut_group_hint">Каналы одной группы обрывают друг друга — как закрытый хэт обрывает открытый.</string>
     <string name="step_note">Нота шага</string>
@@ -676,4 +678,53 @@
         <item quantity="many">%d слоёв</item>
         <item quantity="other">%d слоя</item>
     </plurals>
+    <!-- Обозначение нот, клавиатура в Piano Roll, глайд/слайд, библиотека звуков -->
+    <string-array name="arr_solfege_notes">
+        <item>До</item>
+        <item>До#</item>
+        <item>Ре</item>
+        <item>Ре#</item>
+        <item>Ми</item>
+        <item>Фа</item>
+        <item>Фа#</item>
+        <item>Соль</item>
+        <item>Соль#</item>
+        <item>Ля</item>
+        <item>Ля#</item>
+        <item>Си</item>
+    </string-array>
+    <string name="set_note_notation">Отображение нот</string>
+    <string name="notation_letters">C, D, E</string>
+    <string name="notation_solfege">До, Ре, Ми</string>
+    <string name="roll_keyboard">Клавиатура</string>
+    <string name="glide_slide">Слайд</string>
+    <string name="glide_settings">Настройка глайда</string>
+    <string name="glide_from">От ноты</string>
+    <string name="glide_from_auto">Авто (нота снизу)</string>
+    <string name="glide_to">К ноте</string>
+    <string name="glide_speed">Скорость глайда</string>
+    <string name="glide_rate">Частота мод. (Гц)</string>
+    <string name="glide_curve">Кривая</string>
+    <string name="glide_curve_fast">Быстро</string>
+    <string name="glide_curve_linear">Ровно</string>
+    <string name="glide_curve_late">Плавно</string>
+    <string name="lib_browse">Библиотека</string>
+    <string name="lib_project">В проекте (%d)</string>
+    <string name="lib_search">Поиск звуков…</string>
+    <string name="lib_all">Все</string>
+    <string name="lib_drums">Ударные</string>
+    <string name="lib_synth">Синтезатор</string>
+    <string name="lib_fm">FM</string>
+    <string name="lib_strings">Струнные</string>
+    <string name="lib_my_sounds">Мои звуки</string>
+    <string name="lib_add">Добавить</string>
+    <string name="lib_route_title">Добавить в проект</string>
+    <string name="lib_mixer_target">Канал микшера</string>
+    <string name="lib_new_mixer_channel">Новый канал микшера</string>
+    <string name="lib_replace_channel">Заменить на «%s»</string>
+    <string name="lib_default_pattern">Паттерн по умолчанию</string>
+    <string name="lib_no_pattern">Не ставить в паттерн</string>
+    <string name="lib_place_hit">Добавить базовый ритм / ноту</string>
+    <string name="lib_added_toast">Добавлено «%1$s» → %2$s</string>
+    <string name="lib_import_sound">Импорт аудио</string>
 </resources>

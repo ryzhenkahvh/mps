@@ -27,6 +27,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,7 +69,6 @@ import jxpix.proger.mps.model.addEffect
 import jxpix.proger.mps.model.applyPreset
 import jxpix.proger.mps.model.effectsOf
 import jxpix.proger.mps.model.moveEffect
-import jxpix.proger.mps.model.noteName
 import jxpix.proger.mps.model.removeEffect
 import jxpix.proger.mps.model.replaceInstrument
 import jxpix.proger.mps.model.setParam
@@ -75,6 +76,7 @@ import jxpix.proger.mps.model.updateChannel
 import jxpix.proger.mps.model.updateDevice
 import jxpix.proger.mps.studio.Studio
 import jxpix.proger.mps.studio.Tab
+import jxpix.proger.mps.ui.Fmt
 import jxpix.proger.mps.ui.Ic
 import jxpix.proger.mps.ui.components.AppSheet
 import jxpix.proger.mps.ui.components.Chip
@@ -106,7 +108,9 @@ fun ChannelEditor(studio: Studio, ownerId: Int) {
         return
     }
     val tab = if (isMaster) 1 else ui.editorTab.coerceIn(0, 2)
-    val color = channel?.let { c.channel(it.color) } ?: c.accent
+    val channelColor = channel?.let { c.channel(it.color) } ?: c.accent
+    // Unified pink theme accent across all plugin and effect controls
+    val pluginColor = c.accent
     // on its side the phone has little height: title, preset and tabs share one row
     val compact = isWideAndShort()
     var presetSheet by remember { mutableStateOf(false) }
@@ -117,7 +121,7 @@ fun ChannelEditor(studio: Studio, ownerId: Int) {
         Row(Modifier.fillMaxWidth().height(48.dp).padding(end = if (compact) 12.dp else 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconBtn(Ic.Back, stringResource(R.string.back), { ui.editor = null })
             if (channel != null) {
-                Box(Modifier.size(12.dp).clip(CircleShape).background(color))
+                Box(Modifier.size(12.dp).clip(CircleShape).background(channelColor))
                 Spacer(Modifier.width(8.dp))
             }
             Text(
@@ -144,16 +148,16 @@ fun ChannelEditor(studio: Studio, ownerId: Int) {
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             when {
-                tab == 1 -> EffectsPage(studio, ownerId, color)
+                tab == 1 -> EffectsPage(studio, ownerId, pluginColor)
                 tab == 2 && channel != null -> ChannelPage(studio, channel)
-                channel != null -> InstrumentPage(studio, channel, color, presetRow = !compact) { presetSheet = true }
+                channel != null -> InstrumentPage(studio, channel, pluginColor, presetRow = !compact) { presetSheet = true }
             }
         }
         // something to play the sound with while changing it
         if (channel != null && !channel.isAudio) {
             Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
             if (channel.isDrum) {
-                AuditionPad(studio, channel, color)
+                AuditionPad(studio, channel, pluginColor)
             } else {
                 BoxWithConstraints(Modifier.fillMaxWidth().height(if (compact) 62.dp else 76.dp).padding(horizontal = 8.dp, vertical = 6.dp)) {
                     val keys = (maxWidth / 46.dp).toInt().coerceIn(7, 22)
@@ -501,6 +505,7 @@ private fun ChannelPage(studio: Studio, channel: Channel) {
         }
         }
         panels += {
+        val res = LocalResources.current
         Panel(stringResource(R.string.step_note)) {
             Column {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -510,7 +515,7 @@ private fun ChannelPage(studio: Studio, channel: Channel) {
                         studio.preview(channel.id, n)
                     }
                     IconBtn(Ic.Remove, stringResource(R.string.semitone_down), { set(channel.rootNote - 1) }, enabled = channel.rootNote > 24, background = c.surfaceHigh, size = 40.dp)
-                    Text(noteName(channel.rootNote), Modifier.width(72.dp), color = c.text, fontSize = 18.sp, style = NumberStyle, textAlign = TextAlign.Center)
+                    Text(Fmt.note(channel.rootNote, studio.prefs.noteNotation, res), Modifier.width(72.dp), color = c.text, fontSize = 18.sp, style = NumberStyle, textAlign = TextAlign.Center)
                     IconBtn(Ic.Add, stringResource(R.string.semitone_up), { set(channel.rootNote + 1) }, enabled = channel.rootNote < 96, background = c.surfaceHigh, size = 40.dp)
                     Spacer(Modifier.width(12.dp))
                     IconBtn(Ic.ExpandMore, stringResource(R.string.octave_down), { set(channel.rootNote - 12) }, enabled = channel.rootNote - 12 >= 24, background = c.surfaceHigh, size = 40.dp, iconSize = 26.dp)
@@ -525,6 +530,20 @@ private fun ChannelPage(studio: Studio, channel: Channel) {
         panels += {
         Panel(stringResource(R.string.cut_group)) {
             Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(bottom = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.cut_itself), color = c.text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.cut_itself_hint), color = c.textDim, fontSize = 12.sp, lineHeight = 16.sp)
+                    }
+                    Switch(
+                        checked = channel.cutItself,
+                        onCheckedChange = { on -> studio.edit { it.updateChannel(channel.id) { x -> x.copy(cutItself = on) } } },
+                        colors = SwitchDefaults.colors(checkedThumbColor = c.onAccent, checkedTrackColor = c.accent),
+                    )
+                }
                 Segmented(
                     listOf(stringResource(R.string.off), "1", "2", "3", "4"), channel.cutGroup.coerceIn(0, 4),
                     { g -> studio.edit { it.updateChannel(channel.id) { x -> x.copy(cutGroup = g) } } }, Modifier.fillMaxWidth(), equalWidth = true,

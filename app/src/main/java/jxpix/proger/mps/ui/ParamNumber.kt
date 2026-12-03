@@ -6,6 +6,7 @@ import jxpix.proger.mps.R
 import jxpix.proger.mps.engine.ParamCurve
 import jxpix.proger.mps.engine.ParamSpec
 import jxpix.proger.mps.engine.ParamUnit
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.noteName
 import java.util.Locale
 import kotlin.math.abs
@@ -81,12 +82,18 @@ object ParamNumber {
     }
 
     /**
-     * The number as it stands in the field: "80", "−18", "+2.5", "0.25", "C4".
+     * The number as it stands in the field: "80", "−18", "+2.5", "0.25", "C5".
      * [plain] is the same for the keyboard: a minus that can be typed, no plus.
      */
-    fun text(spec: ParamSpec, value: Float, plain: Boolean = false): String {
+    fun text(
+        spec: ParamSpec,
+        value: Float,
+        plain: Boolean = false,
+        notation: NoteNotation = NoteNotation.LETTERS,
+        solfege: Array<String>? = null,
+    ): String {
         val f = form(spec)
-        if (f.note) return noteName(value.roundToInt())
+        if (f.note) return noteName(value.roundToInt(), notation, solfege)
         val shown = value.toDouble() * f.scale
         // a value between two steps (typed in, or left there by a knob of an earlier version) shows one digit more
         var decimals = f.decimals
@@ -107,7 +114,14 @@ object ParamNumber {
     }
 
     /** "−18 … +18 dB": what can be typed. */
-    fun range(spec: ParamSpec, res: Resources): String = text(spec, spec.min) + " … " + text(spec, spec.max) + unit(spec, res).let { if (it.isEmpty() || it == "%" || it == "°" || it == ":1") it else " $it" }
+    fun range(
+        spec: ParamSpec,
+        res: Resources,
+        notation: NoteNotation = NoteNotation.LETTERS,
+    ): String {
+        val solfege = if (notation == NoteNotation.SOLFEGE) res.getStringArray(R.array.arr_solfege_notes) else null
+        return text(spec, spec.min, notation = notation, solfege = solfege) + " … " + text(spec, spec.max, notation = notation, solfege = solfege) + unit(spec, res).let { if (it.isEmpty() || it == "%" || it == "°" || it == ":1") it else " $it" }
+    }
 
     private fun fromShown(spec: ParamSpec, f: Form, shown: Double): Float {
         var v = (rounded(shown, 3) / f.scale).toFloat()
@@ -145,7 +159,19 @@ object ParamNumber {
     }
 
     private val NOTE = Regex("^([A-Ga-g])([#b♯♭]?)(-?\\d)$")
+    private val SOLFEGE = Regex("^(до|ре|ми|фа|соль|ля|си|do|re|mi|fa|sol|la|si)([#b♯♭]?)(-?\\d)$", RegexOption.IGNORE_CASE)
     private val NUMBER = Regex("^[+-]?(\\d+\\.?\\d*|\\.\\d+)")
+
+    private fun solfegePitch(stem: String): Int = when (stem.lowercase()) {
+        "до", "do" -> 0
+        "ре", "re" -> 2
+        "ми", "mi" -> 4
+        "фа", "fa" -> 5
+        "соль", "sol" -> 7
+        "ля", "la" -> 9
+        "си", "si" -> 11
+        else -> 0
+    }
 
     /**
      * What a typed text means, or null when it is no number. A comma is as good as a point, a unit
@@ -163,7 +189,17 @@ object ParamNumber {
                     "b", "♭" -> -1
                     else -> 0
                 }
-                return fromShown(spec, f, (base + bend + (m.groupValues[3].toInt() + 1) * 12).toDouble())
+                return fromShown(spec, f, (base + bend + m.groupValues[3].toInt() * 12).toDouble())
+            }
+            val s = SOLFEGE.find(t)
+            if (s != null) {
+                val base = solfegePitch(s.groupValues[1])
+                val bend = when (s.groupValues[2]) {
+                    "#", "♯" -> 1
+                    "b", "♭" -> -1
+                    else -> 0
+                }
+                return fromShown(spec, f, (base + bend + s.groupValues[3].toInt() * 12).toDouble())
             }
         }
         if (t.startsWith("+")) t = t.substring(1)

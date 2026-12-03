@@ -49,6 +49,7 @@ import jxpix.proger.mps.engine.Devices
 import jxpix.proger.mps.engine.Engine
 import jxpix.proger.mps.engine.OfflineRenderer
 import jxpix.proger.mps.engine.PPQ
+import jxpix.proger.mps.engine.Instrument
 import jxpix.proger.mps.engine.SampleData
 import jxpix.proger.mps.engine.SamplePool
 import jxpix.proger.mps.engine.TICKS_PER_STEP
@@ -62,8 +63,10 @@ import jxpix.proger.mps.model.addAudioClip
 import jxpix.proger.mps.model.addChannel
 import jxpix.proger.mps.model.addPatternClip
 import jxpix.proger.mps.model.freeTrack
+import jxpix.proger.mps.model.replaceInstrument
 import jxpix.proger.mps.model.setNotes
 import jxpix.proger.mps.model.setTrackCount
+import jxpix.proger.mps.model.updateChannel
 import jxpix.proger.mps.model.updateDevice
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -1065,6 +1068,171 @@ class Studio(context: Context) {
             } else {
                 engine.audition(data)
                 previewLoaded = true
+            }
+        }
+    }
+
+    /** Synthesizes a quick preview of any instrument preset without altering the project. */
+    fun auditionPreset(key: String, typeId: String, params: Map<String, Float>, pitch: Int = 60) {
+        if (key == previewingSound) {
+            engine.audition(null)
+            previewingSound = null
+            return
+        }
+        previewingSound = key
+        previewLoaded = false
+        val rate = engine.sampleRate.coerceIn(44100, 48000)
+        scope.launch {
+            val data = withContext(Dispatchers.Default) {
+                val type = Devices[typeId] ?: return@withContext null
+                val inst = type.create() as? Instrument ?: return@withContext null
+                inst.prepare(rate)
+                inst.setParams(type.toArray(params))
+                val hold = if (typeId == Devices.DRUM.id) 0.55 else 0.45
+                val tail = if (typeId == Devices.DRUM.id) 0.25 else 0.55
+                val total = ((hold + tail) * rate).toInt()
+                val off = (hold * rate).toInt()
+                val fl = FloatArray(total)
+                val fr = FloatArray(total)
+                inst.noteOn(pitch, 0.9f)
+                var pos = 0
+                var released = false
+                while (pos < total) {
+                    if (!released && pos >= off) {
+                        inst.noteOff(pitch)
+                        released = true
+                    }
+                    val n = minOf(256, total - pos, if (released) total else max(1, off - pos))
+                    inst.render(fl, fr, pos, n)
+                    pos += n
+                }
+                val sl = ShortArray(total)
+                val sr = ShortArray(total)
+                for (i in 0 until total) {
+                    sl[i] = (fl[i].coerceIn(-0.98f, 0.98f) * 32767f).toInt().toShort()
+                    sr[i] = (fr[i].coerceIn(-0.98f, 0.98f) * 32767f).toInt().toShort()
+                }
+                SampleData(rate, sl, sr)
+            }
+            if (previewingSound != key) return@launch
+            if (data == null) {
+                previewingSound = null
+            } else {
+                engine.audition(data)
+                previewLoaded = true
+            }
+        }
+    }
+
+    /**
+     * Adds a library instrument preset into the project (creating a new mixer channel or replacing
+     * an existing mixer channel's instrument), optionally sets [cutItself], and optionally places a
+     * default hit/note on [patternId].
+     */
+    fun routeLibraryPreset(
+        typeId: String,
+        name: String,
+        params: Map<String, Float>,
+        presetId: String?,
+        targetChannelId: Int?,
+        patternId: Int?,
+        placeDefaultPattern: Boolean,
+        cutItself: Boolean = false,
+        rootNote: Int = 60,
+    ): Int {
+        var resultChannelId = 0
+        edit { p ->
+            var q: Project
+            val chId: Int
+            if (targetChannelId != null && p.channel(targetChannelId) != null) {
+                chId = targetChannelId
+                q = p.replaceInstrument(chId, typeId, params, presetId)
+                    .updateChannel(chId) { it.copy(name = name, cutItself = cutItself, rootNote = rootNote) }
+            } else {
+                if (p.channels.size >= MAX_CHANNELS) return@edit p
+                val added = p.addChannel(typeId, name, params = params, preset = presetId, rootNote = rootNote)
+                q = added.first
+                chId = added.second
+                if (cutItself) q = q.updateChannel(chId) { it.copy(cutItself = true) }
+            }
+            resultChannelId = chId
+            if (patternId != null && placeDefaultPattern) {
+                val pat = q.pattern(patternId)
+                if (pat != null) {
+                    val existing = pat.notesOf(chId)
+                    val notes = if (existing.isEmpty()) {
+                        if (typeId == Devices.DRUM.id) {
+                            val drumKind = params["type"]?.roundToInt() ?: 0
+                            when (drumKind) {
+                                0, 1 -> listOf(0, 4, 8, 12) // Kick / 808 on quarters
+                                2, 3 -> listOf(4, 12) // Snare / Clap on 2 & 4
+                                4, 10 -> (0 until 16 step 2).toList() // Hats / Shaker on 8ths
+                                else -> listOf(0, 8)
+                            }.map { step -> Note(step * TICKS_PER_STEP, TICKS_PER_STEP, rootNote, 0.85f) }
+                        } else {
+                            listOf(Note(0, TICKS_PER_STEP * 4, rootNote, 0.85f))
+                        }
+                    } else existing
+                    if (notes !== existing) q = q.setNotes(pat.id, chId, notes)
+                }
+            }
+            q
+        }
+        if (resultChannelId != 0) {
+            selectChannel(resultChannelId)
+            if (patternId != null && project.pattern(patternId) != null) selectPattern(patternId)
+            preview(resultChannelId, rootNote)
+        }
+        return resultChannelId
+    }
+
+    /** Routes a sound file from My Sounds to a new or existing sampler mixer channel and optional pattern. */
+    fun routeLibrarySound(
+        file: String,
+        targetChannelId: Int?,
+        patternId: Int?,
+        placeDefaultPattern: Boolean,
+        cutItself: Boolean = false,
+        onDone: (Int) -> Unit = {},
+    ) {
+        val title = file.substringBeforeLast('.').take(24)
+        useSound(file) { name, _ ->
+            var resultId = 0
+            edit { p ->
+                var q: Project
+                val chId: Int
+                if (targetChannelId != null && p.channel(targetChannelId) != null) {
+                    chId = targetChannelId
+                    val existing = p.channel(chId)!!
+                    q = if (existing.instrument.type == Devices.SAMPLER.id) {
+                        p.updateDevice(existing.instrument.uid) { it.copy(sample = name) }
+                    } else {
+                        val r = p.replaceInstrument(chId, Devices.SAMPLER.id)
+                        val uid = r.channel(chId)!!.instrument.uid
+                        r.updateDevice(uid) { it.copy(sample = name) }
+                    }.updateChannel(chId) { it.copy(name = title, cutItself = cutItself) }
+                } else {
+                    if (p.channels.size >= MAX_CHANNELS) return@edit p
+                    val added = p.addChannel(Devices.SAMPLER.id, title)
+                    val uid = added.first.channel(added.second)?.instrument?.uid ?: return@edit p
+                    chId = added.second
+                    q = added.first.updateDevice(uid) { it.copy(sample = name) }
+                        .updateChannel(chId) { it.copy(cutItself = cutItself) }
+                }
+                resultId = chId
+                if (patternId != null && placeDefaultPattern) {
+                    val pat = q.pattern(patternId)
+                    if (pat != null && pat.notesOf(chId).isEmpty()) {
+                        q = q.setNotes(pat.id, chId, listOf(Note(0, TICKS_PER_STEP * 4, 60, 0.85f)))
+                    }
+                }
+                q
+            }
+            if (resultId != 0) {
+                selectChannel(resultId)
+                if (patternId != null && project.pattern(patternId) != null) selectPattern(patternId)
+                preview(resultId, 60)
+                onDone(resultId)
             }
         }
     }

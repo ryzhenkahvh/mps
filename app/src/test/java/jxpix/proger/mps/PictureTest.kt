@@ -79,8 +79,8 @@ class PictureTest {
     fun everyEffectAndEveryInstrumentHasItsPicture() {
         val pictures = all()
         assertEquals("every effect has a picture", Devices.effects.size, pictures.count { !it.first.isInstrument })
-        // the synth has six, the FM synth two, a drum, a string and the sampler one each
-        assertEquals(11, pictures.count { it.first.isInstrument })
+        // the synth has nine (osc1/2, sub+noise, filter, amp, flt, mod env, lfo/matrix, fx), FM has two, drum/string/sampler one each
+        assertEquals(14, pictures.count { it.first.isInstrument })
         val started = System.nanoTime()
         for ((type, group, name) in pictures) {
             val p = Pictures.of(type.id, group, values(type), 124f, 0)

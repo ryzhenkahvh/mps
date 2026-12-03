@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import jxpix.proger.mps.audio.ExportFormat
 import jxpix.proger.mps.audio.LatencyProfile
+import jxpix.proger.mps.model.NoteNotation
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -33,6 +34,10 @@ class Prefs(context: Context) {
         private set
 
     var orientation by mutableStateOf(enumOf("orientation", OrientationMode.LANDSCAPE))
+        private set
+
+    /** Note naming: letters (C, D, E) or solfege (До, Ре, Ми). */
+    var noteNotation by mutableStateOf(enumOf("noteNotation", NoteNotation.LETTERS))
         private set
 
     /** The choices of the last export, offered again next time. */
@@ -78,6 +83,7 @@ class Prefs(context: Context) {
 
     fun updateTheme(value: ThemeMode) { theme = value; sp.edit().putString("theme", value.name).apply() }
     fun updateOrientation(value: OrientationMode) { orientation = value; sp.edit().putString("orientation", value.name).apply() }
+    fun updateNoteNotation(value: NoteNotation) { noteNotation = value; sp.edit().putString("noteNotation", value.name).apply() }
     fun updateExport(format: ExportFormat, kbps: Int) {
         exportFormat = format
         exportKbps = kbps

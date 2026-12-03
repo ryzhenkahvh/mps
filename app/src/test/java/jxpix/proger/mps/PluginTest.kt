@@ -549,4 +549,62 @@ class PluginTest {
         assertTrue("sound comes out: $peak", peak > 0.05f)
         assertTrue("$bytes bytes allocated on the audio thread", bytes <= 16384)
     }
+
+    @Test
+    fun serumSynthFeaturesAndWavetablesRenderCleanly() {
+        assertEquals(10, WavetableBank.TABLE_COUNT)
+        // Each wavetable produces finite, non-silent audio
+        for (table in 0 until WavetableBank.TABLE_COUNT) {
+            val s = PolySynth()
+            s.prepare(rate)
+            val p = Devices.SYNTH.toArray(
+                mapOf(
+                    "osc1Wave" to PolySynth.WAVE_WAVETABLE.toFloat(),
+                    "osc1Table" to table.toFloat(),
+                    "osc1Position" to 0.5f,
+                    "osc1Warp" to 2f,
+                    "osc1WarpAmt" to 0.45f,
+                    "filterType" to 5f, // Comb
+                    "cutoff" to 1800f,
+                    "fxDistMode" to 1f,
+                    "fxDistDrive" to 0.4f,
+                    "fxChorusMix" to 0.25f,
+                    "fxDelayMix" to 0.2f,
+                    "fxReverbMix" to 0.2f,
+                    "mod1Src" to 3f, // LFO1
+                    "mod1Dst" to 1f, // Cutoff
+                    "mod1Amt" to 0.35f,
+                ),
+            )
+            s.setParams(p)
+            s.noteOn(48, 0.9f)
+            val l = FloatArray(4096)
+            val r = FloatArray(4096)
+            s.render(l, r, 0, 4096)
+            val peak = maxOf(l.maxOf { abs(it) }, r.maxOf { abs(it) })
+            assertTrue("wavetable $table peak=$peak", peak > 0.02f && l.all { it.isFinite() } && r.all { it.isFinite() })
+        }
+
+        // All 6 Serum presets exist and render non-silent finite audio
+        val serumPresets = listOf(
+            "serum_growl",
+            "serum_future_saw",
+            "serum_neuro_reese",
+            "serum_glass_pluck",
+            "serum_hyper_lead",
+            "serum_choir_pad",
+        )
+        for (id in serumPresets) {
+            val preset = Presets.find(Devices.SYNTH.id, id)!!
+            val s = PolySynth()
+            s.prepare(rate)
+            s.setParams(Devices.SYNTH.toArray(preset.params))
+            s.noteOn(60, 0.9f)
+            val l = FloatArray(4096)
+            val r = FloatArray(4096)
+            s.render(l, r, 0, 4096)
+            val peak = maxOf(l.maxOf { abs(it) }, r.maxOf { abs(it) })
+            assertTrue("preset $id peak=$peak", peak > 0.01f && l.all { it.isFinite() } && r.all { it.isFinite() })
+        }
+    }
 }

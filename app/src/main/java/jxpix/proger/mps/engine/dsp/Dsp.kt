@@ -57,6 +57,15 @@ object FastMath {
     /** Per-sample multiplier for an exponential decay with time constant [seconds]. */
     fun decayCoef(seconds: Float, sampleRate: Float): Float =
         if (seconds <= 0f) 0f else exp(-1f / (seconds * sampleRate))
+
+    /** Shapes normalised glide progress [t] in 0..1 by [curve] (-1 = fast start, 0 = linear, +1 = late bend). */
+    fun glideBias(t: Float, curve: Float): Float {
+        if (t <= 0f) return 0f
+        if (t >= 1f) return 1f
+        if (curve > -0.001f && curve < 0.001f) return t
+        val b = (1f - curve.coerceIn(-0.95f, 0.95f)) * 0.5f
+        return t / ((1f / b - 2f) * (1f - t) + 1f)
+    }
 }
 
 /** White noise in -1..1 (xorshift32). */

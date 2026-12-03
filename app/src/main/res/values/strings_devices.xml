@@ -43,7 +43,12 @@
     <string name="g_filter">Filter</string>
     <string name="g_amp_env">Volume envelope</string>
     <string name="g_filter_env">Filter envelope</string>
-    <string name="g_lfo">Movement (LFO)</string>
+    <string name="g_mod_env">Mod envelope (ENV 3)</string>
+    <string name="g_lfo">Movement (LFO 1)</string>
+    <string name="g_lfo2">LFO 2</string>
+    <string name="g_lfo3">LFO 3</string>
+    <string name="g_mod_matrix">Mod matrix</string>
+    <string name="g_synth_fx">Built-in FX</string>
     <string name="g_voice">Playing</string>
     <string name="g_drum">Drum sound</string>
     <string name="g_sample">Sample</string>
@@ -56,6 +61,30 @@
     <string name="p_pulse_width">Pulse width</string>
     <string name="p_wt_table">Wavetable</string>
     <string name="p_wt_position">WT position</string>
+    <string name="p_warp_mode">Warp</string>
+    <string name="p_warp_amt">Warp amt</string>
+    <string name="p_phase">Phase</string>
+    <string name="p_phase_rand">Phase rand</string>
+    <string name="p_mod1_src">Slot 1 source</string>
+    <string name="p_mod1_dst">Slot 1 target</string>
+    <string name="p_mod1_amt">Slot 1 amount</string>
+    <string name="p_mod2_src">Slot 2 source</string>
+    <string name="p_mod2_dst">Slot 2 target</string>
+    <string name="p_mod2_amt">Slot 2 amount</string>
+    <string name="p_mod3_src">Slot 3 source</string>
+    <string name="p_mod3_dst">Slot 3 target</string>
+    <string name="p_mod3_amt">Slot 3 amount</string>
+    <string name="p_mod4_src">Slot 4 source</string>
+    <string name="p_mod4_dst">Slot 4 target</string>
+    <string name="p_mod4_amt">Slot 4 amount</string>
+    <string name="p_fx_dim">Hyper/Dim</string>
+    <string name="p_fx_dist_mode">Dist mode</string>
+    <string name="p_fx_dist_drive">Dist drive</string>
+    <string name="p_fx_dist_mix">Dist mix</string>
+    <string name="p_fx_chorus">Chorus</string>
+    <string name="p_fx_ott">OTT punch</string>
+    <string name="p_fx_delay">Delay</string>
+    <string name="p_fx_reverb">Reverb</string>
     <string name="p_semitones">Semitones</string>
     <string name="p_detune">Detune</string>
     <string name="p_sub">Sub</string>
@@ -135,6 +164,50 @@
         <item>Formant</item>
         <item>Vowel</item>
         <item>Digital</item>
+        <item>Acid 303</item>
+        <item>Monster</item>
+        <item>Brass</item>
+        <item>Glass</item>
+        <item>Reese</item>
+        <item>Choir</item>
+    </string-array>
+    <string-array name="arr_warp_modes">
+        <item>Off</item>
+        <item>Bend +</item>
+        <item>Bend −</item>
+        <item>Sync</item>
+        <item>PWM</item>
+        <item>FM (Osc 2)</item>
+        <item>Mirror</item>
+    </string-array>
+    <string-array name="arr_mod_sources">
+        <item>Off</item>
+        <item>LFO 1</item>
+        <item>LFO 2</item>
+        <item>LFO 3</item>
+        <item>Filter Env</item>
+        <item>Mod Env 3</item>
+        <item>Velocity</item>
+        <item>Key track</item>
+    </string-array>
+    <string-array name="arr_mod_targets">
+        <item>Off</item>
+        <item>OSC 1 Pos</item>
+        <item>OSC 1 Warp</item>
+        <item>OSC 2 Pos</item>
+        <item>OSC 2 Warp</item>
+        <item>Pitch</item>
+        <item>Cutoff</item>
+        <item>Resonance</item>
+        <item>Pan</item>
+        <item>Level</item>
+        <item>Unison</item>
+    </string-array>
+    <string-array name="arr_dist_modes">
+        <item>Tube</item>
+        <item>Hard clip</item>
+        <item>Wavefold</item>
+        <item>Bit crunch</item>
     </string-array>
     <string-array name="arr_lfo_waves">
         <item>Sine</item>
@@ -148,6 +221,9 @@
         <item>Low-pass steep</item>
         <item>High-pass</item>
         <item>Band-pass</item>
+        <item>Notch</item>
+        <item>Comb</item>
+        <item>Formant</item>
     </string-array>
     <string-array name="arr_filter_types">
         <item>Low-pass</item>
@@ -219,6 +295,7 @@
     <string name="cat_fx">Effects</string>
     <string name="cat_synthwave">Synthwave</string>
     <string name="cat_wavetable">Wavetable</string>
+    <string name="cat_serum">Serum / Modern</string>
 
     <string name="pre_init">Classic saw</string>
     <string name="pre_deep_bass">Deep bass</string>
@@ -248,6 +325,12 @@
     <string name="pre_night_drive_pad">Night drive pad</string>
     <string name="pre_vhs_pluck">VHS pluck</string>
     <string name="pre_wt_harmonic">Harmonic sweep</string>
+    <string name="pre_serum_growl">Dubstep growl</string>
+    <string name="pre_serum_future_saw">Future supersaw</string>
+    <string name="pre_serum_neuro_reese">Neuro reese</string>
+    <string name="pre_serum_glass_pluck">Glass pluck</string>
+    <string name="pre_serum_hyper_lead">Hyper lead</string>
+    <string name="pre_serum_choir_pad">Choir morph</string>
     <string name="pre_wt_vowel">Vowel cloud</string>
     <string name="pre_wt_digital_bass">Digital bass</string>
     <string name="pre_wt_metal_pluck">Metal pluck</string>

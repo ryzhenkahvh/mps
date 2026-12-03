@@ -245,8 +245,9 @@ object Pictures {
 
     /** Whether there is a picture for this group of knobs of this device. Effects have one group, 0. */
     fun has(typeId: String, group: Int): Boolean = when (typeId) {
-        "synth" -> group == R.string.g_osc1 || group == R.string.g_osc2 || group == R.string.g_filter || group == R.string.g_amp_env ||
-            group == R.string.g_filter_env || group == R.string.g_lfo
+        "synth" -> group == R.string.g_osc1 || group == R.string.g_osc2 || group == R.string.g_filter ||
+            group == R.string.g_amp_env || group == R.string.g_filter_env || group == R.string.g_mod_env ||
+            group == R.string.g_lfo || group == R.string.g_lfo2 || group == R.string.g_lfo3
         "drum" -> group == R.string.g_drum
         "fm" -> group == R.string.g_fm || group == R.string.g_amp_env
         "strings" -> group == R.string.g_string
@@ -293,14 +294,19 @@ object Pictures {
                 R.string.g_osc1 -> oscillator(
                     s, v("osc1Wave").roundToInt(), v("osc1Level"), v("pulseWidth"),
                     v("osc1Table").roundToInt(), v("osc1Position"),
+                    v("osc1Warp").roundToInt(), v("osc1WarpAmt"),
                 )
                 R.string.g_osc2 -> oscillator(
                     s, v("osc2Wave").roundToInt(), v("osc2Level"), v("pulseWidth"),
                     v("osc2Table").roundToInt(), v("osc2Position"),
+                    v("osc2Warp").roundToInt(), v("osc2WarpAmt"),
                 )
                 R.string.g_filter -> synthFilter(s, v)
                 R.string.g_amp_env -> envelope(s, v("ampAttack"), v("ampDecay"), v("ampSustain"), v("ampRelease"))
                 R.string.g_filter_env -> envelope(s, v("fltAttack"), v("fltDecay"), v("fltSustain"), v("fltRelease"))
+                R.string.g_mod_env -> envelope(s, v("env3Attack"), v("env3Decay"), v("env3Sustain"), v("env3Release"))
+                R.string.g_lfo2 -> lfo(s, v("lfo2Wave").roundToInt(), v("lfo2Rate"))
+                R.string.g_lfo3 -> lfo(s, v("lfo3Wave").roundToInt(), v("lfo3Rate"))
                 else -> lfo(s, v("lfoWave").roundToInt(), v("lfoRate"))
             }
             "drum" -> hit(s, Lab.note("drum", raw(type, v), 60, 1f, 1f), 1f, Float.NaN)
@@ -516,7 +522,20 @@ object Pictures {
                 // the steep one is the same filter twice, a little less sharp
                 1 -> 2f * db(svf(0, f, cutoff, v("resonance") * 0.8f))
                 2 -> db(svf(1, f, cutoff, v("resonance")))
-                else -> db(svf(2, f, cutoff, v("resonance")))
+                3 -> db(svf(2, f, cutoff, v("resonance")))
+                4 -> db(svf(3, f, cutoff, v("resonance"))) // Notch
+                5 -> { // Comb
+                    val fb = (0.35f + v("resonance") * 0.58f).coerceIn(0f, 0.94f)
+                    val w = FastMath.TWO_PI * f / cutoff.coerceAtLeast(20f)
+                    val mag = 0.65f / sqrt((1f - fb * cos(w)).let { it * it } + (fb * sin(w)).let { it * it } + 1e-4f)
+                    db(mag)
+                }
+                else -> { // Formant (dual vowel bandpass)
+                    val res = v("resonance")
+                    val b1 = svf(2, f, cutoff, res)
+                    val b2 = svf(2, f, (cutoff * 2.15f).coerceAtMost(RATE * 0.45f), (0.45f + res * 0.45f).coerceAtMost(0.95f))
+                    db((b1 + b2 * 0.85f) * 0.85f)
+                }
             }
         }
         s.frequencies()
@@ -948,11 +967,26 @@ object Pictures {
 
     // ------------------------------------------------------------------ instruments
 
-    private fun oscillator(s: Sketch, wave: Int, level: Float, pulse: Float, table: Int, position: Float): Picture {
+    private fun oscillator(
+        s: Sketch, wave: Int, level: Float, pulse: Float, table: Int, position: Float,
+        warp: Int = PolySynth.WARP_NONE, warpAmt: Float = 0f,
+    ): Picture {
         s.marks += Rule(false, 0.5f)
+        if (wave == PolySynth.WAVE_WAVETABLE) {
+            // Draw soft background slices across the wavetable morph (Serum-style)
+            for (slice in floatArrayOf(-0.22f, 0.22f)) {
+                val p = (position + slice).coerceIn(0f, 1f)
+                s.plot(Ink.GRID, points = 120) { x ->
+                    val phase = (x * 2f) % 1f
+                    val warped = PolySynth.warpPhase(phase, warp, warpAmt, sin(2.0 * PI * phase).toFloat())
+                    0.5f + 0.38f * level * WavetableBank.sample(table, p, warped)
+                }
+            }
+        }
         var seed = 0x2F6E2B1
         s.plot(Ink.MAIN, points = if (wave == PolySynth.WAVE_NOISE) 120 else 240) { x ->
-            val phase = (x * 2f) % 1f
+            val rawPhase = (x * 2f) % 1f
+            val phase = PolySynth.warpPhase(rawPhase, warp, warpAmt, sin(2.0 * PI * rawPhase).toFloat())
             val value = when (wave) {
                 PolySynth.WAVE_SINE -> sin(2.0 * PI * phase).toFloat()
                 PolySynth.WAVE_TRIANGLE -> 1f - 4f * abs(((phase + 0.25f) % 1f) - 0.5f)

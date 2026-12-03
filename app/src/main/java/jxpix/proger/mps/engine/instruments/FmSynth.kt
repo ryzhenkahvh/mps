@@ -32,6 +32,7 @@ class FmSynth : Instrument() {
     private var octave = 0f
     private var velSens = 0.6f
     private var level = 0.8f
+    private var releaseTime = 0.35f
     private var modCoef = 0f
 
     override fun setParams(p: FloatArray) {
@@ -44,8 +45,9 @@ class FmSynth : Instrument() {
         octave = p[P_OCTAVE]
         velSens = p[P_VELOCITY]
         level = p[P_LEVEL]
+        releaseTime = p[P_RELEASE]
         modCoef = exp(-1f / (brightDecay * sampleRate))
-        for (v in voices) v.env.set(p[P_ATTACK], p[P_DECAY], p[P_SUSTAIN], p[P_RELEASE], sampleRate)
+        for (v in voices) v.env.set(p[P_ATTACK], p[P_DECAY], p[P_SUSTAIN], releaseTime, sampleRate)
     }
 
     override val active: Boolean
@@ -70,6 +72,8 @@ class FmSynth : Instrument() {
         v.incL = freq / spread / sampleRate
         v.incR = freq * spread / sampleRate
         v.pitch = pitch
+        v.currentPitch = pitch.toFloat()
+        v.gliding = false
         v.order = ++counter
         v.gate = true
         v.mod = 1f
@@ -90,6 +94,7 @@ class FmSynth : Instrument() {
             v.fbL = 0f; v.fbR = 0f
             v.env.kill()
         }
+        v.env.setRelease(releaseTime, sampleRate)
         v.env.gateOn()
     }
 
@@ -104,6 +109,31 @@ class FmSynth : Instrument() {
         for (v in voices) if (v.on && v.gate) {
             v.gate = false
             v.env.gateOff()
+        }
+    }
+
+    override fun choke() {
+        for (v in voices) if (v.on) {
+            v.gate = false
+            v.env.setRelease(0.006f, sampleRate)
+            v.env.gateOff()
+        }
+    }
+
+    override fun slideTo(fromPitch: Int, toPitch: Int, durationFrames: Int, curve: Float, rateHz: Float) {
+        var anyGated = false
+        for (v in voices) if (v.on && v.gate) { anyGated = true; break }
+        for (v in voices) {
+            if (!v.on) continue
+            if (anyGated && !v.gate) continue
+            v.gliding = true
+            v.glideFromPitch = if (fromPitch >= 0) fromPitch.toFloat() else v.currentPitch
+            v.glideToPitch = toPitch.toFloat()
+            v.glideFrames = max(1, durationFrames)
+            v.glidePos = 0
+            v.glideCurve = curve
+            v.glideRateHz = rateHz
+            v.glideModPhase = 0f
         }
     }
 
@@ -122,6 +152,7 @@ class FmSynth : Instrument() {
         val hold = brightHold
         val coef = modCoef
         val r = ratio
+        val spread = 2f.pow(detune / 2400f)
         for (v in voices) {
             if (!v.on) continue
             val env = v.env
@@ -132,12 +163,36 @@ class FmSynth : Instrument() {
             var fbL = v.fbL
             var fbR = v.fbR
             var mod = v.mod
-            val incL = v.incL
-            val incR = v.incR
+            var incL = v.incL
+            var incR = v.incR
             val gL = v.gain * out * v.panL
             val gR = v.gain * out * v.panR
             val bright = min(depth * v.bright, v.maxIndex)
             for (i in offset until offset + count) {
+                if (v.gliding) {
+                    if (v.glidePos and 15 == 0) {
+                        val t = (v.glidePos.toFloat() / v.glideFrames).coerceIn(0f, 1f)
+                        val shaped = FastMath.glideBias(t, v.glideCurve)
+                        val vib = if (v.glideRateHz > 0.01f) {
+                            v.glideModPhase += v.glideRateHz * 16f / sampleRate
+                            if (v.glideModPhase >= 1f) v.glideModPhase -= v.glideModPhase.toInt()
+                            FastMath.sin01(v.glideModPhase) * 0.35f * (1f - t * 0.5f)
+                        } else 0f
+                        v.currentPitch = v.glideFromPitch + (v.glideToPitch - v.glideFromPitch) * shaped + vib
+                        val freq = FastMath.noteToFreq(v.currentPitch + octave * 12f)
+                        incL = freq / spread / sampleRate
+                        incR = freq * spread / sampleRate
+                    }
+                    v.glidePos++
+                    if (v.glidePos >= v.glideFrames) {
+                        v.gliding = false
+                        v.currentPitch = v.glideToPitch
+                        v.pitch = v.glideToPitch.toInt()
+                        val freq = FastMath.noteToFreq(v.currentPitch + octave * 12f)
+                        incL = freq / spread / sampleRate
+                        incR = freq * spread / sampleRate
+                    }
+                }
                 val a = env.next()
                 // the brightness falls from full to its hold level, the way a struck tine rings out
                 mod = hold + (mod - hold) * coef
@@ -157,6 +212,7 @@ class FmSynth : Instrument() {
                 pmR += incR * r
                 if (pmR >= 1f) pmR -= pmR.toInt()
             }
+            v.incL = incL; v.incR = incR
             v.pcL = pcL; v.pcR = pcR; v.pmL = pmL; v.pmR = pmR
             v.fbL = fbL; v.fbR = fbR
             v.mod = mod
@@ -169,6 +225,15 @@ class FmSynth : Instrument() {
         var on = false
         var gate = false
         var pitch = 0
+        var currentPitch = 60f
+        var gliding = false
+        var glideFromPitch = 60f
+        var glideToPitch = 60f
+        var glidePos = 0
+        var glideFrames = 1
+        var glideCurve = 0f
+        var glideRateHz = 0f
+        var glideModPhase = 0f
         var order = 0L
         var incL = 0f
         var incR = 0f

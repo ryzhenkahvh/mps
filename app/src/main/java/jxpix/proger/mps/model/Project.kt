@@ -37,11 +37,21 @@ data class Note(
     /** Position inside the pattern, in ticks ([PPQ] per quarter note). */
     val start: Int,
     val length: Int,
-    /** MIDI note number, 60 = C4. */
+    /** MIDI note number, 60 = C5 (FL-style octave numbering). */
     val pitch: Int,
     val velocity: Float = 0.8f,
     /** Where this one note sits between the speakers: -1 (left) .. +1 (right), on top of the balance of its channel. */
     val pan: Float = 0f,
+    /** True = glide/slide note ("нота на ноте"): bends active voice(s) to [pitch] over its duration. */
+    val slide: Boolean = false,
+    /** Optional starting pitch (-1 = auto from overlapping/active voice). */
+    val glideFrom: Int = -1,
+    /** Glide speed multiplier: 1.0 = spans the slide note's length, >1 = faster, <1 = slower. */
+    val glideSpeed: Float = 1f,
+    /** Optional pitch modulation rate during glide in Hz (0 = pure smooth portamento). */
+    val glideRateHz: Float = 0f,
+    /** Glide curve (-1..+1): 0 = linear, >0 = exponential/late bend, <0 = fast-start bend. */
+    val glideCurve: Float = 0f,
 ) {
     val end: Int get() = start + length
 }
@@ -63,6 +73,8 @@ data class Channel(
     val effects: List<DeviceState> = emptyList(),
     /** Channels sharing a non-zero cut group silence each other (closed/open hi-hat). */
     val cutGroup: Int = 0,
+    /** When true, every new note on this channel silences its own previous sounding note (cut itself). */
+    val cutItself: Boolean = false,
     /** Note played by the step sequencer. */
     val rootNote: Int = 60,
 ) {
@@ -228,10 +240,30 @@ fun swingTick(tick: Int, swing: Float): Int {
     return base + Math.round(warped)
 }
 
-private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+enum class NoteNotation { LETTERS, SOLFEGE }
 
-/** 60 -> "C4". */
-fun noteName(pitch: Int): String = NOTE_NAMES[((pitch % 12) + 12) % 12] + (pitch / 12 - 1)
+private val NOTE_NAMES = arrayOf("C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B")
+private val SOLFEGE_NAMES = arrayOf("До", "До#", "Ре", "Ре#", "Ми", "Фа", "Фа#", "Соль", "Соль#", "Ля", "Ля#", "Си")
+
+/** Pitch class name without octave (0 = C / До .. 11 = B / Си). */
+fun notePitchName(
+    pitch: Int,
+    notation: NoteNotation = NoteNotation.LETTERS,
+    solfegeNames: Array<String>? = null,
+): String {
+    val pc = ((pitch % 12) + 12) % 12
+    return when (notation) {
+        NoteNotation.LETTERS -> NOTE_NAMES[pc]
+        NoteNotation.SOLFEGE -> (solfegeNames?.getOrNull(pc) ?: SOLFEGE_NAMES[pc])
+    }
+}
+
+/** FL-style octave numbering: 60 -> "C5" (or "До5" in solfege). */
+fun noteName(
+    pitch: Int,
+    notation: NoteNotation = NoteNotation.LETTERS,
+    solfegeNames: Array<String>? = null,
+): String = notePitchName(pitch, notation, solfegeNames) + Math.floorDiv(pitch, 12)
 
 fun isBlackKey(pitch: Int): Boolean = when (((pitch % 12) + 12) % 12) {
     1, 3, 6, 8, 10 -> true

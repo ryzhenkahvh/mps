@@ -146,7 +146,6 @@ fun StudioScreen(studio: Studio, onSettings: () -> Unit, onHelp: () -> Unit) {
                             Tab.PIANO -> PianoRollTab(studio)
                             Tab.PLAYLIST -> PlaylistTab(studio, onRecordMic = askForMic)
                             Tab.MIXER -> MixerTab(studio)
-                            Tab.KEYS -> KeysTab(studio)
                         }
                     }
                 }
@@ -193,7 +192,8 @@ fun StudioScreen(studio: Studio, onSettings: () -> Unit, onHelp: () -> Unit) {
             onNotes = {
                 sheet = Sheet.NONE
                 ui.editor = null
-                if (ui.tab != Tab.KEYS) ui.tab = Tab.KEYS
+                ui.tab = Tab.PIANO
+                ui.rollKeyboard = true
                 studio.startNoteRecording()
             },
             onMic = {
@@ -512,7 +512,6 @@ private val NAV = listOf(
     NavItem(Tab.PIANO, Ic.Roll, R.string.tab_piano),
     NavItem(Tab.PLAYLIST, Ic.Playlist, R.string.tab_playlist),
     NavItem(Tab.MIXER, Ic.Mixer, R.string.tab_mixer),
-    NavItem(Tab.KEYS, Ic.Piano, R.string.tab_keys),
 )
 
 @Composable

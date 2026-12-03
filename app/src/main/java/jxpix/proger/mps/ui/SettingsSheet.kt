@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.sp
 import jxpix.proger.mps.R
 import jxpix.proger.mps.audio.LatencyProfile
 import jxpix.proger.mps.data.ThemeMode
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.studio.Studio
 import jxpix.proger.mps.ui.components.AppSheet
 import jxpix.proger.mps.ui.components.IconBtn
@@ -73,6 +74,21 @@ fun SettingsSheet(studio: Studio, onDismiss: () -> Unit, onLanguageChanged: () -
         Option(stringResource(R.string.theme_light), prefs.theme == ThemeMode.LIGHT, Ic.Light) { prefs.updateTheme(ThemeMode.LIGHT) }
         Option(stringResource(R.string.theme_dark), prefs.theme == ThemeMode.DARK, Ic.Dark) { prefs.updateTheme(ThemeMode.DARK) }
         Option(stringResource(R.string.theme_system), prefs.theme == ThemeMode.SYSTEM, Ic.Settings) { prefs.updateTheme(ThemeMode.SYSTEM) }
+        Text(
+            stringResource(R.string.set_note_notation),
+            Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
+            color = c.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+        Segmented(
+            listOf(stringResource(R.string.notation_letters), stringResource(R.string.notation_solfege)),
+            prefs.noteNotation.ordinal,
+            { prefs.updateNoteNotation(NoteNotation.entries[it]) },
+            Modifier.padding(horizontal = 20.dp, vertical = 4.dp).fillMaxWidth(),
+            height = 38.dp,
+            equalWidth = true,
+        )
         SwitchRow(stringResource(R.string.set_intro), stringResource(R.string.set_intro_desc), prefs.intro) { prefs.updateIntro(it) }
 
         // ---- language

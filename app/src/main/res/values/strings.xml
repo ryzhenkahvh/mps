@@ -63,7 +63,7 @@
     <string name="time_signature">Beats per bar</string>
     <string name="count_in">Get ready…</string>
     <string name="recording_notes">Recording notes</string>
-    <string name="tab_rack">Channels</string>
+    <string name="tab_rack">Sounds</string>
     <string name="tab_piano">Notes</string>
     <string name="tab_playlist">Playlist</string>
     <string name="tab_mixer">Mixer</string>
@@ -266,6 +266,8 @@
     <string name="sample_meta">%1$.2f s · %2$d Hz · %3$s</string>
     <string name="mono">mono</string>
     <string name="stereo">stereo</string>
+    <string name="cut_itself">Cut itself</string>
+    <string name="cut_itself_hint">Each new note on this channel silences the previous one (great for 808s and bass).</string>
     <string name="cut_group">Cut group</string>
     <string name="cut_group_hint">Channels of one group silence each other, like a closed hi-hat stopping an open one.</string>
     <string name="step_note">Step note</string>
@@ -671,4 +673,53 @@
         <item quantity="one">%d layer</item>
         <item quantity="other">%d layers</item>
     </plurals>
+    <!-- Note notation, PianoRoll keyboard, Glide/Slide, Sound Library -->
+    <string-array name="arr_solfege_notes">
+        <item>Do</item>
+        <item>Do#</item>
+        <item>Re</item>
+        <item>Re#</item>
+        <item>Mi</item>
+        <item>Fa</item>
+        <item>Fa#</item>
+        <item>Sol</item>
+        <item>Sol#</item>
+        <item>La</item>
+        <item>La#</item>
+        <item>Si</item>
+    </string-array>
+    <string name="set_note_notation">Note names</string>
+    <string name="notation_letters">C, D, E</string>
+    <string name="notation_solfege">Do, Re, Mi</string>
+    <string name="roll_keyboard">Keyboard</string>
+    <string name="glide_slide">Slide</string>
+    <string name="glide_settings">Glide setup</string>
+    <string name="glide_from">From note</string>
+    <string name="glide_from_auto">Auto (note below)</string>
+    <string name="glide_to">To note</string>
+    <string name="glide_speed">Glide speed</string>
+    <string name="glide_rate">Mod rate (Hz)</string>
+    <string name="glide_curve">Curve</string>
+    <string name="glide_curve_fast">Fast</string>
+    <string name="glide_curve_linear">Linear</string>
+    <string name="glide_curve_late">Late</string>
+    <string name="lib_browse">Library</string>
+    <string name="lib_project">In project (%d)</string>
+    <string name="lib_search">Search sounds…</string>
+    <string name="lib_all">All</string>
+    <string name="lib_drums">Drums</string>
+    <string name="lib_synth">Synth</string>
+    <string name="lib_fm">FM</string>
+    <string name="lib_strings">Strings</string>
+    <string name="lib_my_sounds">My sounds</string>
+    <string name="lib_add">Add</string>
+    <string name="lib_route_title">Add to project</string>
+    <string name="lib_mixer_target">Mixer channel</string>
+    <string name="lib_new_mixer_channel">New mixer channel</string>
+    <string name="lib_replace_channel">Replace on “%s”</string>
+    <string name="lib_default_pattern">Default pattern</string>
+    <string name="lib_no_pattern">None (empty)</string>
+    <string name="lib_place_hit">Add 1-bar hit / step pattern</string>
+    <string name="lib_added_toast">Added “%1$s” → %2$s</string>
+    <string name="lib_import_sound">Import audio file</string>
 </resources>

@@ -1,11 +1,14 @@
 package jxpix.proger.mps.ui.studio
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,13 +26,17 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -42,23 +49,34 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import jxpix.proger.mps.R
+import jxpix.proger.mps.data.SoundInfo
+import jxpix.proger.mps.engine.Devices
 import jxpix.proger.mps.engine.TICKS_PER_STEP
+import jxpix.proger.mps.engine.instruments.DrumSynth
+import jxpix.proger.mps.engine.instruments.FmSynth
+import jxpix.proger.mps.engine.instruments.PolySynth
+import jxpix.proger.mps.engine.instruments.StringSynth
 import jxpix.proger.mps.model.Channel
 import jxpix.proger.mps.model.Note
+import jxpix.proger.mps.model.Preset
+import jxpix.proger.mps.model.Presets
 import jxpix.proger.mps.model.duplicateChannel
 import jxpix.proger.mps.model.moveChannel
 import jxpix.proger.mps.model.removeChannel
@@ -69,11 +87,13 @@ import jxpix.proger.mps.model.stepActive
 import jxpix.proger.mps.model.updateChannel
 import jxpix.proger.mps.studio.Studio
 import jxpix.proger.mps.studio.Tab
+import jxpix.proger.mps.ui.Fmt
 import jxpix.proger.mps.ui.Ic
 import jxpix.proger.mps.ui.components.AppSheet
 import jxpix.proger.mps.ui.components.Chip
 import jxpix.proger.mps.ui.components.ConfirmDialog
 import jxpix.proger.mps.ui.components.HintBanner
+import jxpix.proger.mps.ui.components.IconBtn
 import jxpix.proger.mps.ui.components.Segmented
 import jxpix.proger.mps.ui.components.SheetDivider
 import jxpix.proger.mps.ui.components.SheetItem
@@ -91,7 +111,7 @@ private val MUTE_WIDTH = 30.dp
 private val NAME_WIDTH = 84.dp
 private val NAME_GAP = 6.dp
 
-/** Channel rack: every channel with its row of steps (the heart of beat making). */
+/** Channel rack & unified sound library hub. */
 @Composable
 fun RackTab(studio: Studio) {
     val c = Mps.colors
@@ -101,6 +121,7 @@ fun RackTab(studio: Studio) {
     var patternSheet by remember { mutableStateOf(false) }
     var addSheet by remember { mutableStateOf(false) }
     var menuFor by remember { mutableStateOf<Int?>(null) }
+    val rackView = ui.rackView.coerceIn(0, 1)
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val stepsWidth = maxWidth - SIDE_PAD * 2 - MUTE_WIDTH - NAME_WIDTH - NAME_GAP
@@ -133,59 +154,78 @@ fun RackTab(studio: Studio) {
             Row(
                 Modifier.fillMaxWidth().height(50.dp).padding(horizontal = SIDE_PAD), verticalAlignment = Alignment.CenterVertically,
             ) {
-                Chip(pattern.name, { patternSheet = true }, dot = c.channel(pattern.color), trailing = Ic.DropDown, maxWidth = 180.dp)
-                Spacer(Modifier.weight(1f))
-                if (pages > 1) {
-                    Segmented(
-                        List(pages) { i ->
-                            val from = i * barsVisible + 1
-                            val to = min(pattern.bars, from + barsVisible - 1)
-                            if (from == to) "$from" else "$from–$to"
-                        },
-                        page, {
-                            ui.rackPage = it
-                            follow = false
-                        },
-                    )
-                }
-            }
-            if ("rack" !in studio.prefs.hintsSeen) {
-                HintBanner(stringResource(R.string.hint_rack), { studio.prefs.markHintSeen("rack") }, Modifier.padding(horizontal = SIDE_PAD, vertical = 4.dp))
-            }
-            Box(Modifier.weight(1f).fillMaxWidth()) {
-                val listState = rememberLazyListState()
-                LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp)) {
-                    items(p.channels, key = { it.id }) { ch ->
-                        ChannelRow(
-                            studio, ch, pattern.id, pattern.notesOf(ch.id), firstStep, stepCount, validSteps,
-                            selected = ch.id == studio.channelId, onEdit = { follow = false }, onMenu = {
-                                studio.selectChannel(ch.id)
-                                menuFor = ch.id
+                Segmented(
+                    listOf(stringResource(R.string.lib_project, p.channels.size), stringResource(R.string.lib_browse)),
+                    rackView,
+                    { ui.rackView = it },
+                    height = 36.dp,
+                )
+                Spacer(Modifier.width(8.dp))
+                if (rackView == 0) {
+                    Chip(pattern.name, { patternSheet = true }, dot = c.channel(pattern.color), trailing = Ic.DropDown, maxWidth = 150.dp)
+                    Spacer(Modifier.weight(1f))
+                    if (pages > 1) {
+                        Segmented(
+                            List(pages) { i ->
+                                val from = i * barsVisible + 1
+                                val to = min(pattern.bars, from + barsVisible - 1)
+                                if (from == to) "$from" else "$from–$to"
+                            },
+                            page, {
+                                ui.rackPage = it
+                                follow = false
                             },
                         )
                     }
-                    item(key = "add") {
-                        Box(Modifier.fillMaxWidth().padding(horizontal = SIDE_PAD, vertical = 8.dp), contentAlignment = Alignment.Center) {
-                            Chip(stringResource(R.string.add_channel), { addSheet = true }, icon = Ic.Add)
+                } else {
+                    Spacer(Modifier.weight(1f))
+                }
+            }
+            if (rackView == 1) {
+                SoundLibraryBrowser(studio, Modifier.weight(1f).fillMaxWidth())
+            } else {
+                if ("rack" !in studio.prefs.hintsSeen) {
+                    HintBanner(stringResource(R.string.hint_rack), { studio.prefs.markHintSeen("rack") }, Modifier.padding(horizontal = SIDE_PAD, vertical = 4.dp))
+                }
+                Box(Modifier.weight(1f).fillMaxWidth()) {
+                    val listState = rememberLazyListState()
+                    LazyColumn(Modifier.fillMaxSize(), state = listState, contentPadding = PaddingValues(top = 2.dp, bottom = 16.dp)) {
+                        items(p.channels, key = { it.id }) { ch ->
+                            ChannelRow(
+                                studio, ch, pattern.id, pattern.notesOf(ch.id), firstStep, stepCount, validSteps,
+                                selected = ch.id == studio.channelId, onEdit = { follow = false }, onMenu = {
+                                    studio.selectChannel(ch.id)
+                                    menuFor = ch.id
+                                },
+                            )
+                        }
+                        item(key = "add") {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = SIDE_PAD, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                            ) {
+                                Chip(stringResource(R.string.add_channel), { addSheet = true }, icon = Ic.Add)
+                                Chip(stringResource(R.string.lib_browse), { ui.rackView = 1 }, icon = Ic.Library)
+                            }
                         }
                     }
-                }
-                // the play head: one translucent column over all rows, redrawn without recomposition
-                if (following) {
-                    val bandColor = c.text.copy(alpha = if (c.dark) 0.22f else 0.14f)
-                    val left = SIDE_PAD + MUTE_WIDTH + NAME_WIDTH + NAME_GAP
-                    Canvas(Modifier.fillMaxSize()) {
-                        val step = (studio.playhead.doubleValue / TICKS_PER_STEP).toInt() - firstStep
-                        if (step in 0 until stepCount) {
-                            val x0 = left.toPx()
-                            val w = (size.width - x0 - SIDE_PAD.toPx()) / stepCount
-                            // the band ends with the last channel, not at the bottom of the screen
-                            val below = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "add" }
-                            val bottom = (below?.offset?.toFloat() ?: size.height).coerceIn(0f, size.height)
-                            drawRoundRect(
-                                bandColor, topLeft = Offset(x0 + step * w, 0f), size = Size(w, bottom),
-                                cornerRadius = CornerRadius(4.dp.toPx()),
-                            )
+                    // the play head: one translucent column over all rows, redrawn without recomposition
+                    if (following) {
+                        val bandColor = c.text.copy(alpha = if (c.dark) 0.22f else 0.14f)
+                        val left = SIDE_PAD + MUTE_WIDTH + NAME_WIDTH + NAME_GAP
+                        Canvas(Modifier.fillMaxSize()) {
+                            val step = (studio.playhead.doubleValue / TICKS_PER_STEP).toInt() - firstStep
+                            if (step in 0 until stepCount) {
+                                val x0 = left.toPx()
+                                val w = (size.width - x0 - SIDE_PAD.toPx()) / stepCount
+                                // the band ends with the last channel, not at the bottom of the screen
+                                val below = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == "add" }
+                                val bottom = (below?.offset?.toFloat() ?: size.height).coerceIn(0f, size.height)
+                                drawRoundRect(
+                                    bandColor, topLeft = Offset(x0 + step * w, 0f), size = Size(w, bottom),
+                                    cornerRadius = CornerRadius(4.dp.toPx()),
+                                )
+                            }
                         }
                     }
                 }
@@ -539,3 +579,292 @@ private fun ChannelMenu(studio: Studio, ch: Channel, patternId: Int, onDismiss: 
         )
     }
 }
+
+private enum class LibraryCat(val labelRes: Int) {
+    ALL(R.string.lib_all),
+    SERUM(R.string.cat_serum),
+    SYNTH(R.string.lib_synth),
+    FM(R.string.lib_fm),
+    STRINGS(R.string.lib_strings),
+    DRUMS(R.string.lib_drums),
+    MY_SOUNDS(R.string.lib_my_sounds),
+}
+
+private sealed interface LibraryEntry {
+    val key: String
+    val title: String
+    val subtitle: String
+
+    data class PresetItem(
+        override val key: String,
+        val typeId: String,
+        val preset: Preset,
+        override val title: String,
+        override val subtitle: String,
+        val isSerum: Boolean,
+    ) : LibraryEntry
+
+    data class SoundItem(
+        override val key: String,
+        val sound: SoundInfo,
+        override val title: String,
+        override val subtitle: String,
+    ) : LibraryEntry
+}
+
+/**
+ * Unified Sound Library Hub: browse & search Serum/Synth/FM/String/Drum presets and My Sounds,
+ * audition any sound on tap, and route it directly to a new or existing mixer channel & pattern.
+ */
+@Composable
+private fun SoundLibraryBrowser(studio: Studio, modifier: Modifier = Modifier) {
+    val c = Mps.colors
+    val res = LocalResources.current
+    val p = studio.project
+    val ui = studio.ui
+    var query by remember { mutableStateOf("") }
+    var category by remember { mutableStateOf(LibraryCat.ALL) }
+    var routeEntry by remember { mutableStateOf<LibraryEntry?>(null) }
+    var targetChannelId by remember { mutableStateOf<Int?>(null) }
+    var placePattern by remember { mutableStateOf(true) }
+    val failed = stringResource(R.string.msg_import_failed)
+
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+        studio.importSounds(uris)
+    }
+    DisposableEffect(Unit) { onDispose { studio.previewSound(null) } }
+
+    val allEntries = remember(studio.sounds, res) {
+        val out = ArrayList<LibraryEntry>()
+        val playableTypes = listOf(Devices.SYNTH, FmSynth.TYPE, StringSynth.TYPE, DrumSynth.TYPE)
+        for (type in playableTypes) {
+            val typeName = res.getString(type.nameRes)
+            for (preset in Presets.forType(type.id)) {
+                val pName = res.getString(preset.nameRes)
+                val catName = res.getString(preset.categoryRes)
+                out += LibraryEntry.PresetItem(
+                    key = "preset:${type.id}:${preset.id}",
+                    typeId = type.id,
+                    preset = preset,
+                    title = pName,
+                    subtitle = "$typeName · $catName",
+                    isSerum = preset.categoryRes == R.string.cat_serum,
+                )
+            }
+        }
+        for (sound in studio.sounds) {
+            val len = Fmt.soundLength(sound.seconds, res)
+            val chMode = res.getString(if (sound.stereo) R.string.stereo else R.string.mono)
+            out += LibraryEntry.SoundItem(
+                key = "sound:${sound.file}",
+                sound = sound,
+                title = sound.title,
+                subtitle = "$len · $chMode",
+            )
+        }
+        out
+    }
+
+    val filtered = remember(allEntries, query, category) {
+        val q = query.trim().lowercase()
+        allEntries.filter { entry ->
+            val catMatch = when (category) {
+                LibraryCat.ALL -> true
+                LibraryCat.SERUM -> entry is LibraryEntry.PresetItem && entry.isSerum
+                LibraryCat.SYNTH -> entry is LibraryEntry.PresetItem && entry.typeId == PolySynth.TYPE_ID
+                LibraryCat.FM -> entry is LibraryEntry.PresetItem && entry.typeId == FmSynth.TYPE_ID
+                LibraryCat.STRINGS -> entry is LibraryEntry.PresetItem && entry.typeId == StringSynth.TYPE_ID
+                LibraryCat.DRUMS -> entry is LibraryEntry.PresetItem && entry.typeId == DrumSynth.TYPE_ID
+                LibraryCat.MY_SOUNDS -> entry is LibraryEntry.SoundItem
+            }
+            if (!catMatch) false
+            else if (q.isEmpty()) true
+            else entry.title.lowercase().contains(q) || entry.subtitle.lowercase().contains(q)
+        }
+    }
+
+    Column(modifier) {
+        // Search box + import
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = SIDE_PAD, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Row(
+                Modifier
+                    .weight(1f)
+                    .height(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(c.surfaceHigh)
+                    .border(1.dp, c.line, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(Ic.Search, null, Modifier.size(18.dp), tint = c.textDim)
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+                    if (query.isEmpty()) {
+                        Text(stringResource(R.string.lib_search), color = c.textDim, fontSize = 13.sp, maxLines = 1)
+                    }
+                    BasicTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        textStyle = TextStyle(color = c.text, fontSize = 14.sp),
+                        cursorBrush = SolidColor(c.accent),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (query.isNotEmpty()) {
+                    IconBtn(Ic.Close, stringResource(R.string.preset_search_clear), { query = "" }, size = 28.dp, iconSize = 16.dp)
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            IconBtn(
+                Ic.Add,
+                stringResource(R.string.lib_import_sound),
+                {
+                    try {
+                        picker.launch(arrayOf("audio/*"))
+                    } catch (_: Exception) {
+                        studio.message = failed
+                    }
+                },
+                background = c.accentSoft,
+                tint = c.accent,
+                size = 40.dp,
+            )
+        }
+
+        // Category chips
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = SIDE_PAD, vertical = 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            for (cat in LibraryCat.entries) {
+                Chip(stringResource(cat.labelRes), { category = cat }, selected = category == cat)
+            }
+        }
+
+        // Results list
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(bottom = 16.dp)) {
+            if (filtered.isEmpty()) {
+                item(key = "empty") {
+                    Text(
+                        stringResource(if (category == LibraryCat.MY_SOUNDS) R.string.sounds_empty else R.string.preset_search_empty),
+                        Modifier.fillMaxWidth().padding(24.dp),
+                        color = c.textDim,
+                        fontSize = 14.sp,
+                    )
+                }
+            }
+            items(filtered, key = { it.key }) { entry ->
+                val playing = when (entry) {
+                    is LibraryEntry.PresetItem -> studio.previewingSound == entry.key
+                    is LibraryEntry.SoundItem -> studio.previewingSound == entry.sound.file
+                }
+                val audition = {
+                    when (entry) {
+                        is LibraryEntry.PresetItem -> studio.auditionPreset(entry.key, entry.typeId, entry.preset.params)
+                        is LibraryEntry.SoundItem -> studio.previewSound(entry.sound.file)
+                    }
+                }
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button, onClick = audition)
+                        .padding(horizontal = SIDE_PAD, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconBtn(
+                        if (playing) Ic.Stop else Ic.Play,
+                        stringResource(if (playing) R.string.sound_stop else R.string.sound_listen) + ": " + entry.title,
+                        audition,
+                        tint = if (playing) c.onAccent else c.accent,
+                        background = if (playing) c.accent else c.accentSoft,
+                        size = 40.dp,
+                        iconSize = 20.dp,
+                    )
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(entry.title, color = c.text, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(entry.subtitle, color = c.textDim, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Chip(stringResource(R.string.lib_add), {
+                        targetChannelId = null
+                        routeEntry = entry
+                    }, icon = Ic.Add)
+                }
+            }
+        }
+    }
+
+    routeEntry?.let { entry ->
+        val selectedChannel = targetChannelId?.let { id -> p.channel(id) }
+        val patternId = studio.currentPattern?.id
+        AppSheet({ routeEntry = null }, title = stringResource(R.string.lib_route_title) + " · " + entry.title) {
+            SheetItem(
+                stringResource(R.string.lib_new_mixer_channel),
+                { targetChannelId = null },
+                selected = selectedChannel == null,
+                icon = Ic.Add,
+            )
+            for (ch in p.channels) {
+                if (ch.isAudio) continue
+                SheetItem(
+                    stringResource(R.string.lib_replace_channel, ch.name),
+                    { targetChannelId = ch.id },
+                    dot = c.channel(ch.color),
+                    selected = selectedChannel?.id == ch.id,
+                )
+            }
+            if (patternId != null) {
+                SheetDivider()
+                jxpix.proger.mps.ui.SwitchRow(
+                    stringResource(R.string.lib_default_pattern),
+                    stringResource(R.string.lib_place_hit),
+                    placePattern,
+                ) { placePattern = it }
+            }
+            Spacer(Modifier.height(8.dp))
+            Box(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), contentAlignment = Alignment.CenterEnd) {
+                Chip(
+                    stringResource(R.string.lib_add),
+                    {
+                        val targetName = selectedChannel?.name ?: res.getString(R.string.lib_new_mixer_channel)
+                        when (entry) {
+                            is LibraryEntry.PresetItem -> {
+                                val cut = entry.typeId == DrumSynth.TYPE_ID || entry.preset.categoryRes == R.string.cat_bass
+                                studio.routeLibraryPreset(
+                                    typeId = entry.typeId,
+                                    name = entry.title.take(24),
+                                    params = entry.preset.params,
+                                    presetId = entry.preset.id,
+                                    targetChannelId = selectedChannel?.id,
+                                    patternId = patternId,
+                                    placeDefaultPattern = placePattern,
+                                    cutItself = cut,
+                                )
+                            }
+                            is LibraryEntry.SoundItem -> {
+                                studio.routeLibrarySound(
+                                    file = entry.sound.file,
+                                    targetChannelId = selectedChannel?.id,
+                                    patternId = patternId,
+                                    placeDefaultPattern = placePattern,
+                                    cutItself = false,
+                                )
+                            }
+                        }
+                        studio.message = res.getString(R.string.lib_added_toast, entry.title, targetName)
+                        routeEntry = null
+                        ui.rackView = 0
+                    },
+                    selected = true,
+                    icon = Ic.Check,
+                )
+            }
+        }
+    }
+}
+

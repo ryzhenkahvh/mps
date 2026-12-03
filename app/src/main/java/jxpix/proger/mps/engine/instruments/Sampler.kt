@@ -8,6 +8,7 @@ import jxpix.proger.mps.engine.ParamSpec
 import jxpix.proger.mps.engine.ParamUnit
 import jxpix.proger.mps.engine.SampleData
 import jxpix.proger.mps.engine.dsp.Adsr
+import jxpix.proger.mps.engine.dsp.FastMath
 import kotlin.math.max
 import kotlin.math.pow
 
@@ -89,6 +90,8 @@ class Sampler : Instrument() {
         v.active = true
         v.gate = true
         v.pitch = pitch
+        v.currentPitch = pitch.toFloat()
+        v.gliding = false
         v.order = ++noteCounter
         v.startF = startF
         v.endF = endF
@@ -121,6 +124,23 @@ class Sampler : Instrument() {
         for (v in voices) if (v.active) v.fastRelease()
     }
 
+    override fun slideTo(fromPitch: Int, toPitch: Int, durationFrames: Int, curve: Float, rateHz: Float) {
+        var anyGated = false
+        for (v in voices) if (v.active && v.gate) { anyGated = true; break }
+        for (v in voices) {
+            if (!v.active) continue
+            if (anyGated && !v.gate) continue
+            v.gliding = true
+            v.glideFromPitch = if (fromPitch >= 0) fromPitch.toFloat() else v.currentPitch
+            v.glideToPitch = toPitch.toFloat()
+            v.glideFrames = max(1, durationFrames)
+            v.glidePos = 0
+            v.glideCurve = curve
+            v.glideRateHz = rateHz
+            v.glideModPhase = 0f
+        }
+    }
+
     override fun reset() {
         for (v in voices) {
             v.active = false
@@ -137,6 +157,15 @@ class Sampler : Instrument() {
         var active = false
         var gate = false
         var pitch = 60
+        var currentPitch = 60f
+        var gliding = false
+        var glideFromPitch = 60f
+        var glideToPitch = 60f
+        var glidePos = 0
+        var glideFrames = 1
+        var glideCurve = 0f
+        var glideRateHz = 0f
+        var glideModPhase = 0f
         var order = 0L
         var pos = 0.0
         var step = 1.0
@@ -167,9 +196,30 @@ class Sampler : Instrument() {
             val rev = reverse
             val looping = loop
             var pos = pos
-            val step = step
+            var step = step
+            val baseRate = s.sampleRate.toDouble() / sampleRate
 
             for (i in offset until offset + count) {
+                if (gliding) {
+                    if (glidePos and 15 == 0) {
+                        val t = (glidePos.toFloat() / glideFrames).coerceIn(0f, 1f)
+                        val shaped = FastMath.glideBias(t, glideCurve)
+                        val vib = if (glideRateHz > 0.01f) {
+                            glideModPhase += glideRateHz * 16f / sampleRate
+                            if (glideModPhase >= 1f) glideModPhase -= glideModPhase.toInt()
+                            FastMath.sin01(glideModPhase) * 0.35f * (1f - t * 0.5f)
+                        } else 0f
+                        currentPitch = glideFromPitch + (glideToPitch - glideFromPitch) * shaped + vib
+                        step = baseRate * 2.0.pow((currentPitch - root + fine / 100.0) / 12.0)
+                    }
+                    glidePos++
+                    if (glidePos >= glideFrames) {
+                        gliding = false
+                        currentPitch = glideToPitch
+                        pitch = glideToPitch.toInt()
+                        step = baseRate * 2.0.pow((currentPitch - root + fine / 100.0) / 12.0)
+                    }
+                }
                 var ip = pos.toInt()
                 if (ip >= endF || ip < startF || pos < startF) {
                     if (looping) {
@@ -197,6 +247,7 @@ class Sampler : Instrument() {
                 pos += if (rev) -step else step
             }
             this.pos = pos
+            this.step = step
             if (env.isIdle) active = false
         }
     }

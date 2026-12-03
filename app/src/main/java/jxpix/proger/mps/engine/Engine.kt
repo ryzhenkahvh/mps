@@ -242,6 +242,7 @@ class Engine(val sampleRate: Int) {
                 solo = ch.solo,
                 effects = effectPlans(ch.effects, gen),
                 cutGroup = ch.cutGroup,
+                cutItself = ch.cutItself,
                 sample = samples[ch.instrument.sample],
             )
         }
@@ -784,8 +785,25 @@ class Engine(val sampleRate: Int) {
                 var length = seq.length[i]
                 if (clipEnd != Int.MAX_VALUE) length = min(length, clipEnd - tick.toInt())
                 val rt = cp.runtime
-                rt.addEvent(frame, EV_ON, seq.pitch[i], seq.velocity[i], seq.pan[i])
-                rt.addOff(seq.pitch[i], frameCounter + frame + max(1L, (length / tpf).toLong()))
+                if (seq.slide[i]) {
+                    val glideFrames = max(1, ((length / tpf) / seq.glideSpeed[i]).toInt())
+                    if (!seq.hasCarrier[i] && seq.glideFrom[i] >= 0) {
+                        val startP = seq.glideFrom[i]
+                        rt.addEvent(frame, EV_ON, startP, seq.velocity[i], seq.pan[i])
+                        rt.addOff(startP, frameCounter + frame + max(1L, (length / tpf).toLong()))
+                    }
+                    rt.addSlideEvent(
+                        frame = frame,
+                        toPitch = seq.pitch[i],
+                        fromPitch = seq.glideFrom[i],
+                        slideFrames = glideFrames,
+                        curve = seq.glideCurve[i],
+                        rateHz = seq.glideRateHz[i],
+                    )
+                } else {
+                    rt.addEvent(frame, EV_ON, seq.pitch[i], seq.velocity[i], seq.pan[i])
+                    rt.addOff(seq.pitch[i], frameCounter + frame + max(1L, (length / tpf).toLong()))
+                }
                 i++
             }
         }
@@ -887,13 +905,18 @@ class Engine(val sampleRate: Int) {
     private fun applyCutGroups(plan: Plan) {
         val chans = plan.channels
         for (cp in chans) {
-            if (cp.cutGroup == 0) continue
+            if (cp.cutGroup == 0 && !cp.cutItself) continue
             val rt = cp.runtime
-            for (e in 0 until rt.eventCount) {
+            val initialCount = rt.eventCount
+            for (e in 0 until initialCount) {
                 if (rt.evType[e] != EV_ON) continue
-                for (other in chans) {
-                    if (other !== cp && other.cutGroup == cp.cutGroup) {
-                        other.runtime.addEvent(rt.evFrame[e], EV_CHOKE, 0, 0f)
+                val at = rt.evFrame[e]
+                if (cp.cutItself) rt.addEvent(at, EV_CHOKE, 0, 0f)
+                if (cp.cutGroup != 0) {
+                    for (other in chans) {
+                        if (other !== cp && other.cutGroup == cp.cutGroup) {
+                            other.runtime.addEvent(at, EV_CHOKE, 0, 0f)
+                        }
                     }
                 }
             }
@@ -938,6 +961,13 @@ class Engine(val sampleRate: Int) {
                         rt.triggers++
                     }
                     EV_OFF -> inst.noteOff(rt.evPitch[e])
+                    EV_SLIDE -> inst.slideTo(
+                        fromPitch = rt.evFromPitch[e],
+                        toPitch = rt.evPitch[e],
+                        durationFrames = rt.evSlideFrames[e],
+                        curve = rt.evSlideCurve[e],
+                        rateHz = rt.evSlideRate[e],
+                    )
                     else -> inst.choke()
                 }
             }
@@ -1101,6 +1131,7 @@ class Engine(val sampleRate: Int) {
         val solo: Boolean,
         val effects: Array<EffectPlan>,
         val cutGroup: Int,
+        val cutItself: Boolean,
         val sample: SampleData?,
     )
 
@@ -1200,6 +1231,10 @@ class Engine(val sampleRate: Int) {
         val evPitch = IntArray(MAX_EVENTS)
         val evVelocity = FloatArray(MAX_EVENTS)
         val evPan = FloatArray(MAX_EVENTS)
+        val evFromPitch = IntArray(MAX_EVENTS)
+        val evSlideFrames = IntArray(MAX_EVENTS)
+        val evSlideCurve = FloatArray(MAX_EVENTS)
+        val evSlideRate = FloatArray(MAX_EVENTS)
         var eventCount = 0
 
         // note-offs waiting for their time
@@ -1215,6 +1250,24 @@ class Engine(val sampleRate: Int) {
             evPitch[i] = pitch
             evVelocity[i] = velocity
             evPan[i] = pan
+            evFromPitch[i] = -1
+            evSlideFrames[i] = 1
+            evSlideCurve[i] = 0f
+            evSlideRate[i] = 0f
+        }
+
+        fun addSlideEvent(frame: Int, toPitch: Int, fromPitch: Int, slideFrames: Int, curve: Float, rateHz: Float) {
+            if (eventCount >= MAX_EVENTS) return
+            val i = eventCount++
+            evFrame[i] = frame
+            evType[i] = EV_SLIDE
+            evPitch[i] = toPitch
+            evVelocity[i] = 0f
+            evPan[i] = 0f
+            evFromPitch[i] = fromPitch
+            evSlideFrames[i] = slideFrames
+            evSlideCurve[i] = curve
+            evSlideRate[i] = rateHz
         }
 
         fun addOff(pitch: Int, frame: Long) {
@@ -1230,7 +1283,14 @@ class Engine(val sampleRate: Int) {
             offCount++
         }
 
-        /** Insertion sort by time; at equal times note-offs and chokes go before note-ons. */
+        private fun typeOrder(t: Int): Int = when (t) {
+            EV_OFF -> 0
+            EV_CHOKE -> 1
+            EV_ON -> 2
+            else -> 3
+        }
+
+        /** Insertion sort by time; at equal times: OFF -> CHOKE -> ON -> SLIDE. */
         fun sortEvents() {
             for (i in 1 until eventCount) {
                 val f = evFrame[i]
@@ -1238,14 +1298,22 @@ class Engine(val sampleRate: Int) {
                 val p = evPitch[i]
                 val v = evVelocity[i]
                 val b = evPan[i]
-                val key = f * 2 + (if (t == EV_ON) 1 else 0)
+                val fp = evFromPitch[i]
+                val sf = evSlideFrames[i]
+                val sc = evSlideCurve[i]
+                val sr = evSlideRate[i]
+                val key = f * 4 + typeOrder(t)
                 var j = i - 1
-                while (j >= 0 && evFrame[j] * 2 + (if (evType[j] == EV_ON) 1 else 0) > key) {
+                while (j >= 0 && evFrame[j] * 4 + typeOrder(evType[j]) > key) {
                     evFrame[j + 1] = evFrame[j]
                     evType[j + 1] = evType[j]
                     evPitch[j + 1] = evPitch[j]
                     evVelocity[j + 1] = evVelocity[j]
                     evPan[j + 1] = evPan[j]
+                    evFromPitch[j + 1] = evFromPitch[j]
+                    evSlideFrames[j + 1] = evSlideFrames[j]
+                    evSlideCurve[j + 1] = evSlideCurve[j]
+                    evSlideRate[j + 1] = evSlideRate[j]
                     j--
                 }
                 evFrame[j + 1] = f
@@ -1253,6 +1321,10 @@ class Engine(val sampleRate: Int) {
                 evPitch[j + 1] = p
                 evVelocity[j + 1] = v
                 evPan[j + 1] = b
+                evFromPitch[j + 1] = fp
+                evSlideFrames[j + 1] = sf
+                evSlideCurve[j + 1] = sc
+                evSlideRate[j + 1] = sr
             }
         }
     }
@@ -1267,6 +1339,7 @@ class Engine(val sampleRate: Int) {
         private const val EV_ON = 1
         private const val EV_OFF = 2
         private const val EV_CHOKE = 3
+        private const val EV_SLIDE = 4
 
         private const val LANE_PARAM = 0
         private const val LANE_VOLUME = 1
@@ -1287,8 +1360,20 @@ class Engine(val sampleRate: Int) {
     }
 }
 
-/** Notes of one channel in one pattern, sorted by start, with swing already applied. */
-class NoteSeq(val start: IntArray, val length: IntArray, val pitch: IntArray, val velocity: FloatArray, val pan: FloatArray) {
+/** Notes of one channel in one pattern, sorted by start (regular before slide at equal ticks), with swing already applied. */
+class NoteSeq(
+    val start: IntArray,
+    val length: IntArray,
+    val pitch: IntArray,
+    val velocity: FloatArray,
+    val pan: FloatArray,
+    val slide: BooleanArray,
+    val glideFrom: IntArray,
+    val glideSpeed: FloatArray,
+    val glideRateHz: FloatArray,
+    val glideCurve: FloatArray,
+    val hasCarrier: BooleanArray,
+) {
 
     /** Index of the first note with start >= [tick]. */
     fun lowerBound(tick: Double): Int {
@@ -1302,16 +1387,26 @@ class NoteSeq(val start: IntArray, val length: IntArray, val pitch: IntArray, va
     }
 
     companion object {
-        val EMPTY = NoteSeq(IntArray(0), IntArray(0), IntArray(0), FloatArray(0), FloatArray(0))
+        val EMPTY = NoteSeq(
+            IntArray(0), IntArray(0), IntArray(0), FloatArray(0), FloatArray(0),
+            BooleanArray(0), IntArray(0), FloatArray(0), FloatArray(0), FloatArray(0), BooleanArray(0),
+        )
 
         fun build(notes: List<Note>, swing: Float): NoteSeq {
-            val sorted = notes.filter { it.length > 0 && it.start >= 0 }.sortedBy { it.start }
+            val sorted = notes.filter { it.length > 0 && it.start >= 0 }
+                .sortedWith(compareBy<Note> { it.start }.thenBy { it.slide })
             val n = sorted.size
             val start = IntArray(n)
             val length = IntArray(n)
             val pitch = IntArray(n)
             val velocity = FloatArray(n)
             val pan = FloatArray(n)
+            val slide = BooleanArray(n)
+            val glideFrom = IntArray(n)
+            val glideSpeed = FloatArray(n)
+            val glideRateHz = FloatArray(n)
+            val glideCurve = FloatArray(n)
+            val hasCarrier = BooleanArray(n)
             for (i in 0 until n) {
                 val note = sorted[i]
                 val s = swingTick(note.start, swing)
@@ -1320,8 +1415,25 @@ class NoteSeq(val start: IntArray, val length: IntArray, val pitch: IntArray, va
                 pitch[i] = note.pitch.coerceIn(0, 127)
                 velocity[i] = note.velocity.coerceIn(0.01f, 1f)
                 pan[i] = if (note.pan.isNaN()) 0f else note.pan.coerceIn(-1f, 1f)
+                slide[i] = note.slide
+                glideFrom[i] = if (note.glideFrom in 0..127) note.glideFrom else -1
+                glideSpeed[i] = note.glideSpeed.coerceIn(0.1f, 8f)
+                glideRateHz[i] = note.glideRateHz.coerceIn(0f, 30f)
+                glideCurve[i] = note.glideCurve.coerceIn(-1f, 1f)
             }
-            return NoteSeq(start, length, pitch, velocity, pan)
+            for (i in 0 until n) {
+                if (!slide[i]) continue
+                val st = start[i]
+                var covered = false
+                for (j in 0 until n) {
+                    if (!slide[j] && start[j] <= st && start[j] + length[j] > st) {
+                        covered = true
+                        break
+                    }
+                }
+                hasCarrier[i] = covered
+            }
+            return NoteSeq(start, length, pitch, velocity, pan, slide, glideFrom, glideSpeed, glideRateHz, glideCurve, hasCarrier)
         }
     }
 }

@@ -52,6 +52,7 @@ import jxpix.proger.mps.engine.instruments.PolySynth
 import jxpix.proger.mps.engine.ParamUnit
 import jxpix.proger.mps.engine.Pictures
 import jxpix.proger.mps.model.DeviceState
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.setParam
 import jxpix.proger.mps.studio.Studio
 import jxpix.proger.mps.ui.ParamNumber
@@ -126,6 +127,7 @@ fun ParamControl(
     onChange: (Float) -> Unit,
     onEnd: () -> Unit,
     modifier: Modifier = Modifier,
+    notation: NoteNotation = NoteNotation.LETTERS,
 ) {
     val label = stringResource(spec.nameRes)
     if (spec.isChoice) {
@@ -140,13 +142,14 @@ fun ParamControl(
         )
     } else {
         val res = LocalResources.current
+        val solfege = if (notation == NoteNotation.SOLFEGE) stringArrayResource(R.array.arr_solfege_notes) else null
         var typing by remember { mutableStateOf(false) }
         // the arrows take what the number can spare: 32 dp where three cells share a phone, up to 44 dp in a wide cell
         val cell = LocalCellWidth.current
         val room = (if (cell.isSpecified) minOf(cell, 180.dp) else 118.dp) - 6.dp
         NumberField(
             label = label,
-            number = ParamNumber.text(spec, value),
+            number = ParamNumber.text(spec, value, notation = notation, solfege = solfege),
             unit = ParamNumber.unit(spec, res),
             position = spec.toNorm(value),
             // presses that follow each other closely are one step for "undo": the studio joins them by itself
@@ -173,8 +176,8 @@ fun ParamControl(
         if (typing) {
             NumberDialog(
                 title = label,
-                initial = ParamNumber.text(spec, value, plain = true),
-                range = ParamNumber.range(spec, res),
+                initial = ParamNumber.text(spec, value, plain = true, notation = notation, solfege = solfege),
+                range = ParamNumber.range(spec, res, notation = notation),
                 unit = ParamNumber.unit(spec, res),
                 signed = spec.min < 0f,
                 letters = spec.unit == ParamUnit.NOTE,
@@ -218,13 +221,19 @@ fun DeviceParams(
     }
     val showWt1 = type.id == PolySynth.TYPE_ID && state.param("osc1Wave").roundToInt() == PolySynth.WAVE_WAVETABLE
     val showWt2 = type.id == PolySynth.TYPE_ID && state.param("osc2Wave").roundToInt() == PolySynth.WAVE_WAVETABLE
+    val showWarp1 = type.id != PolySynth.TYPE_ID || state.param("osc1Warp").roundToInt() != 0
+    val showWarp2 = type.id != PolySynth.TYPE_ID || state.param("osc2Warp").roundToInt() != 0
+    val showDist = type.id != PolySynth.TYPE_ID || state.param("fxDistMode").roundToInt() != 0
     val showPulseWidth = type.id != PolySynth.TYPE_ID ||
         state.param("osc1Wave").roundToInt() == PolySynth.WAVE_SQUARE || state.param("osc2Wave").roundToInt() == PolySynth.WAVE_SQUARE
-    val specs = remember(type, skip, showWt1, showWt2, showPulseWidth) {
+    val specs = remember(type, skip, showWt1, showWt2, showWarp1, showWarp2, showDist, showPulseWidth) {
         type.params.filter { spec ->
             if (spec.id in skip) false else when (spec.id) {
                 "osc1Table", "osc1Position" -> showWt1
                 "osc2Table", "osc2Position" -> showWt2
+                "osc1WarpAmt" -> showWarp1
+                "osc2WarpAmt" -> showWarp2
+                "fxDistDrive" -> showDist
                 "pulseWidth" -> showPulseWidth
                 else -> true
             }
@@ -247,6 +256,7 @@ fun DeviceParams(
         out
     }
     val panels = ArrayList<@Composable () -> Unit>(before)
+    val notation = studio?.prefs?.noteNotation ?: NoteNotation.LETTERS
     for ((group, list) in groups) {
         panels += {
             val grid: @Composable () -> Unit = {
@@ -254,7 +264,7 @@ fun DeviceParams(
                     // a number between its arrows needs more room than a knob did
                     CellGrid(list.size, minCell = 116.dp, span = { if (list[it].wide) 2 else 1 }) { i ->
                         val spec = list[i]
-                        ParamControl(spec, state.param(spec.id), color, onChange = { onParam(spec.id, it) }, onEnd = onEnd)
+                        ParamControl(spec, state.param(spec.id), color, onChange = { onParam(spec.id, it) }, onEnd = onEnd, notation = notation)
                     }
                 }
                 if (studio == null || !Pictures.has(type.id, group)) {

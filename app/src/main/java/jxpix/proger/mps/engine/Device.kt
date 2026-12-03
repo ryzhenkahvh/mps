@@ -126,6 +126,12 @@ abstract class Instrument : Device() {
     /** Fast fade-out used by cut groups (e.g. closed hat choking the open hat). */
     open fun choke() = allNotesOff()
 
+    /**
+     * Slides sounding voice(s) from [fromPitch] (or -1 = current pitch) to [toPitch]
+     * over [durationFrames] samples with shape [curve] (-1..+1) and modulation [rateHz].
+     */
+    open fun slideTo(fromPitch: Int, toPitch: Int, durationFrames: Int, curve: Float = 0f, rateHz: Float = 0f) {}
+
     /** Adds [count] frames of sound to the buffers starting at [offset]. */
     abstract fun render(outL: FloatArray, outR: FloatArray, offset: Int, count: Int)
 

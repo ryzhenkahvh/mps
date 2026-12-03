@@ -14,7 +14,7 @@ import kotlin.math.sqrt
  * that would fold back above Nyquist.
  */
 object WavetableBank {
-    const val TABLE_COUNT = 4
+    const val TABLE_COUNT = 10
     const val FRAME_COUNT = 32
     const val SIZE = 512
 
@@ -92,32 +92,32 @@ object WavetableBank {
         return out
     }
 
-    /** Four intentionally different spectral journeys, each smoothly swept by the position knob. */
+    /** Ten spectral journeys, each smoothly swept by the position knob. Tables 0..3 are original; 4..9 expand Serum-style synthesis. */
     private fun amplitude(table: Int, position: Float, harmonic: Int): Float {
         val h = harmonic.toFloat()
         return when (table) {
-            // A sine grows into a progressively brighter saw-like spectrum.
+            // 0: Harmonics — a sine grows into a progressively brighter saw-like spectrum.
             0 -> {
                 val cutoff = 1f + position * 127f
                 val fade = (cutoff + 1f - h).coerceIn(0f, 1f)
                 if (h <= cutoff + 1f) fade / h else 0f
             }
-            // A narrow spectral peak moves upward through the harmonic series.
+            // 1: Formant — a narrow spectral peak moves upward through the harmonic series.
             1 -> {
                 val center = 2f + position * 38f
                 val width = 1.4f + position * 1.5f
                 val distance = (h - center) / width
                 0.18f / h + exp(-0.5f * distance * distance) / sqrt(h)
             }
-            // Two vowel-like formants move at different rates.
+            // 2: Vowel — two vowel-like formants move at different rates.
             2 -> {
                 val first = (h - (2f + position * 6f)) / 1.6f
                 val second = (h - (8f + position * 22f)) / 3f
                 0.14f / h + 0.85f * exp(-0.5f * first * first) / sqrt(h) +
                     0.62f * exp(-0.5f * second * second) / sqrt(h)
             }
-            // A shifting comb of strong and weak partials gives a more metallic, digital tone.
-            else -> {
+            // 3: Digital — a shifting comb of strong and weak partials.
+            3 -> {
                 val tilt = 1.35f - 0.65f * position
                 val comb = if (harmonic % 2 == 0) {
                     0.15f + 0.85f * (0.5f + 0.5f * cos(h * (0.18f + position * 0.23f)))
@@ -125,6 +125,49 @@ object WavetableBank {
                     0.15f + 0.85f * (0.5f - 0.5f * cos(h * (0.18f + position * 0.23f)))
                 }
                 comb / h.pow(tilt)
+            }
+            // 4: Acid 303 — squelchy resonant sweep over a warm sawtooth core.
+            4 -> {
+                val peak = 2f + position * 28f
+                val q = 1.2f + (1f - position) * 0.8f
+                val d = (h - peak) / q
+                0.35f / h + 1.25f * exp(-0.5f * d * d) / sqrt(h)
+            }
+            // 5: Monster / Growl — heavy low-mid growl morphing into aggressive FM-like upper harmonics.
+            5 -> {
+                val fundamental = if (harmonic == 1) 1.0f else 0f
+                val modFreq = 1.5f + position * 6.5f
+                val sideband = sin(h * (0.35f + position * 0.7f))
+                val env = exp(-h / (8f + position * 42f))
+                fundamental + (0.6f + 0.4f * sideband) * env / sqrt(h)
+            }
+            // 6: Brass Stack — rich odd+even analog brass swell.
+            6 -> {
+                val rolloff = 1.8f - position * 1.0f
+                val oddBoost = if (harmonic % 2 == 1) 1.15f else 0.75f + 0.35f * position
+                oddBoost / h.pow(rolloff)
+            }
+            // 7: Glass Bell — sparse sparkling bell partials shifting from warm chime to icy FM glass.
+            7 -> {
+                val keep = (harmonic == 1 || harmonic % 3 == 1 || harmonic % 5 == 2 || harmonic % 7 == 0)
+                if (!keep) 0.04f / h else (0.4f + 0.6f * cos(h * position * 0.6f)) / h.pow(1.1f - 0.45f * position)
+            }
+            // 8: Reese Bass — dense sub + beating low-mid harmonics with hollow upper notch.
+            8 -> {
+                val notchCenter = 6f + position * 16f
+                val notch = 1f - 0.75f * exp(-0.5f * ((h - notchCenter) / 2.2f).let { it * it })
+                val sub = if (harmonic <= 2) 1.2f else 0.85f
+                (sub * notch) / h.pow(1.05f - 0.25f * position)
+            }
+            // 9: Choir — triple formant sweep (Oo -> Ah -> Ee).
+            else -> {
+                val f1 = (h - (2f + position * 4f)) / 1.3f
+                val f2 = (h - (5f + position * 16f)) / 2.2f
+                val f3 = (h - (18f + position * 14f)) / 3.0f
+                0.1f / h +
+                    0.95f * exp(-0.5f * f1 * f1) / sqrt(h) +
+                    0.75f * exp(-0.5f * f2 * f2) / sqrt(h) +
+                    0.45f * exp(-0.5f * f3 * f3) / sqrt(h)
             }
         }
     }

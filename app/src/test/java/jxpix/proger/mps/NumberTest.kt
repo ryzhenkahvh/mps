@@ -3,6 +3,7 @@ package jxpix.proger.mps
 import jxpix.proger.mps.engine.DeviceType
 import jxpix.proger.mps.engine.Devices
 import jxpix.proger.mps.engine.ParamSpec
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.ui.ParamNumber
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -153,7 +154,8 @@ class NumberTest {
         assertEquals("4", ParamNumber.text(spec("comp", "ratio"), 4f))
         assertEquals("1.5", ParamNumber.text(spec("comp", "ratio"), 1.5f))
         assertEquals("−12", ParamNumber.text(spec("pitch", "semitones"), -12f))
-        assertEquals("C4", ParamNumber.text(spec("sampler", "root"), 60f))
+        assertEquals("C5", ParamNumber.text(spec("sampler", "root"), 60f))
+        assertEquals("До5", ParamNumber.text(spec("sampler", "root"), 60f, notation = NoteNotation.SOLFEGE))
 
         // typed: a comma or a point, a sign, a unit after it, spaces around it
         val cutoff = spec("synth", "cutoff")
@@ -172,13 +174,16 @@ class NumberTest {
         assertEquals(1f, ParamNumber.parse(env, "250")!!, 0f)
         // a setting that takes whole numbers takes the nearest one
         assertEquals(8f, ParamNumber.parse(spec("pitch", "semitones"), "7.6")!!, 0f)
-        // a note by its name or by its number
+        // a note by its name (FL-style octave numbering: 60 = C5) or solfege or number
         val root = spec("sampler", "root")
-        assertEquals(49f, ParamNumber.parse(root, "c#3")!!, 0f)
-        assertEquals(49f, ParamNumber.parse(root, "Db3")!!, 0f)
-        assertEquals(69f, ParamNumber.parse(root, "A4")!!, 0f)
+        assertEquals(37f, ParamNumber.parse(root, "c#3")!!, 0f)
+        assertEquals(37f, ParamNumber.parse(root, "Db3")!!, 0f)
+        assertEquals(57f, ParamNumber.parse(root, "A4")!!, 0f)
+        assertEquals(60f, ParamNumber.parse(root, "C5")!!, 0f)
+        assertEquals(60f, ParamNumber.parse(root, "До5")!!, 0f)
+        assertEquals(56f, ParamNumber.parse(root, "Соль#4")!!, 0f)
         assertEquals(61f, ParamNumber.parse(root, "61")!!, 0f)
-        assertEquals("the lowest note there is", 24f, ParamNumber.parse(root, "C0")!!, 0f)
+        assertEquals("the lowest note there is", 24f, ParamNumber.parse(root, "C2")!!, 0f)
         // what is no number is not taken
         for (text in listOf("", " ", "-", "fast", "Hz", "..", "+", ",")) assertNull("\"$text\"", ParamNumber.parse(cutoff, text))
         assertNull(ParamNumber.parse(root, "H2"))

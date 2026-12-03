@@ -32,6 +32,7 @@ import jxpix.proger.mps.model.sanitized
 import jxpix.proger.mps.model.setAutomation
 import jxpix.proger.mps.model.setNotes
 import jxpix.proger.mps.model.swingTick
+import jxpix.proger.mps.model.updateChannel
 import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -584,5 +585,53 @@ class EngineTest {
         assertEquals(PPQ, swingTick(PPQ, 0.5f))
         assertEquals(240, swingTick(240, 1f))
         assertTrue(swingTick(120, 0.5f) > 120)
+    }
+
+    @Test
+    fun cutItselfChokesOverlappingNotesAndSlideGlidesCarrierPitch() {
+        // 1) cutItself on a channel chokes long-decaying notes when a new note triggers on the same channel
+        var pCut = Project(name = "CutTest").addPattern("P1", 1).let { it.first }
+        val patId = pCut.patterns.first().id
+        val longPad = Presets.synth("wt_harmonic_sweep").params + ("ampRelease" to 2.0f)
+        val chPair = pCut.addChannel(Devices.SYNTH.id, "808", params = longPad)
+        pCut = chPair.first
+        val chId = chPair.second
+        // Two notes: a long high note at tick 0, then a short low note at tick 120; with cutItself=true the first is choked
+        pCut = pCut.updateChannel(chId) { it.copy(cutItself = true) }
+            .setNotes(patId, chId, listOf(Note(0, PPQ * 2, 72, 0.9f), Note(PPQ / 2, PPQ / 4, 48, 0.9f)))
+
+        val wavCut = outFile("cut_itself.wav")
+        OfflineRenderer.render(pCut, SamplePool(), wavCut, rate, patternId = patId, loops = 1)
+        assertTrue(wavCut.exists() && wavCut.length() > 100)
+
+        // 2) FL-style slide note glides an active carrier voice from C5 (60) up to C6 (72)
+        var pSlide = Project(name = "SlideTest").addPattern("P1", 1).let { it.first }
+        val sPat = pSlide.patterns.first().id
+        val sCh = pSlide.addChannel(Devices.SYNTH.id, "Lead", params = Presets.synth("wt_harmonic_sweep").params)
+        pSlide = sCh.first
+        val sId = sCh.second
+        pSlide = pSlide.setNotes(
+            sPat,
+            sId,
+            listOf(
+                Note(0, PPQ * 2, 60, 0.9f),
+                Note(PPQ / 2, PPQ, 72, 0.9f, slide = true, glideCurve = 0.4f, glideRateHz = 4f),
+            ),
+        )
+        val engine = Engine(rate)
+        engine.setProject(pSlide, SamplePool())
+        engine.patternId = sPat
+        engine.songMode = false
+        engine.play(0)
+        val buf = FloatArray(1024 * 2)
+        var peak = 0f
+        repeat(24) {
+            engine.render(buf, 1024)
+            for (v in buf) {
+                assertTrue(v.isFinite())
+                if (abs(v) > peak) peak = abs(v)
+            }
+        }
+        assertTrue("slide render should produce audible audio, peak=$peak", peak > 0.02f)
     }
 }

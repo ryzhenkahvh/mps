@@ -12,7 +12,7 @@ import jxpix.proger.mps.model.PARAM_PAN
 import jxpix.proger.mps.model.PARAM_VOLUME
 import jxpix.proger.mps.model.STRIP_DEVICE
 
-enum class Tab { RACK, PIANO, PLAYLIST, MIXER, KEYS }
+enum class Tab { RACK, PIANO, PLAYLIST, MIXER }
 
 /** Scroll position and zoom of a note grid (piano roll, playlist). Units are pixels. */
 class GridView {
@@ -59,8 +59,9 @@ class UiState {
     var editor by mutableStateOf<Int?>(null)
     var editorTab by mutableIntStateOf(0)
 
-    // channel rack
+    // channel rack / sound library
     var rackPage by mutableIntStateOf(0)
+    var rackView by mutableIntStateOf(0)
 
     // piano roll
     val roll = GridView()
@@ -68,6 +69,7 @@ class UiState {
     var rollKnife by mutableStateOf(false)
     var rollNoteLength by mutableIntStateOf(TICKS_PER_STEP)
     var rollGhosts by mutableStateOf(true)
+    var rollKeyboard by mutableStateOf(false)
     var rollSelection by mutableStateOf<Set<Note>>(emptySet())
 
     /** Automation lane under the piano roll: shown or not, and the knob it edits (device uid + parameter id). */
@@ -117,9 +119,11 @@ class UiState {
         editor = null
         editorTab = 0
         rackPage = 0
+        rackView = 0
         roll.scrollX = 0f
         roll.scrollY = -1f
         roll.pxPerTick = 0f
+        rollKeyboard = false
         rollSelection = emptySet()
         rollAutomation = false
         laneDevice = STRIP_DEVICE

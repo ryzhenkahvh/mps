@@ -43,7 +43,12 @@
     <string name="g_filter">Фильтр</string>
     <string name="g_amp_env">Огибающая громкости</string>
     <string name="g_filter_env">Огибающая фильтра</string>
-    <string name="g_lfo">Движение (LFO)</string>
+    <string name="g_mod_env">Огибающая модуляции (ENV 3)</string>
+    <string name="g_lfo">Движение (LFO 1)</string>
+    <string name="g_lfo2">LFO 2</string>
+    <string name="g_lfo3">LFO 3</string>
+    <string name="g_mod_matrix">Матрица модуляции</string>
+    <string name="g_synth_fx">Встроенные эффекты (FX)</string>
     <string name="g_voice">Исполнение</string>
     <string name="g_drum">Звук ударного</string>
     <string name="g_sample">Сэмпл</string>
@@ -56,6 +61,30 @@
     <string name="p_pulse_width">Ширина импульса</string>
     <string name="p_wt_table">Вейвтейбл</string>
     <string name="p_wt_position">Позиция WT</string>
+    <string name="p_warp_mode">Деформация</string>
+    <string name="p_warp_amt">Сила деформ.</string>
+    <string name="p_phase">Фаза</string>
+    <string name="p_phase_rand">Случайность фазы</string>
+    <string name="p_mod1_src">Слот 1 источник</string>
+    <string name="p_mod1_dst">Слот 1 цель</string>
+    <string name="p_mod1_amt">Слот 1 глубина</string>
+    <string name="p_mod2_src">Слот 2 источник</string>
+    <string name="p_mod2_dst">Слот 2 цель</string>
+    <string name="p_mod2_amt">Слот 2 глубина</string>
+    <string name="p_mod3_src">Слот 3 источник</string>
+    <string name="p_mod3_dst">Слот 3 цель</string>
+    <string name="p_mod3_amt">Слот 3 глубина</string>
+    <string name="p_mod4_src">Слот 4 источник</string>
+    <string name="p_mod4_dst">Слот 4 цель</string>
+    <string name="p_mod4_amt">Слот 4 глубина</string>
+    <string name="p_fx_dim">Hyper/Dim</string>
+    <string name="p_fx_dist_mode">Режим дисторшн</string>
+    <string name="p_fx_dist_drive">Драйв дисторшн</string>
+    <string name="p_fx_dist_mix">Микс дисторшн</string>
+    <string name="p_fx_chorus">Хорус</string>
+    <string name="p_fx_ott">OTT плотность</string>
+    <string name="p_fx_delay">Дилей</string>
+    <string name="p_fx_reverb">Реверб</string>
     <string name="p_semitones">Полутоны</string>
     <string name="p_detune">Расстройка</string>
     <string name="p_sub">Суб</string>
@@ -135,6 +164,50 @@
         <item>Форманта</item>
         <item>Гласные</item>
         <item>Цифровая</item>
+        <item>Acid 303</item>
+        <item>Монстр</item>
+        <item>Духовые</item>
+        <item>Стекло</item>
+        <item>Риз-бас</item>
+        <item>Хор</item>
+    </string-array>
+    <string-array name="arr_warp_modes">
+        <item>Выкл</item>
+        <item>Bend +</item>
+        <item>Bend −</item>
+        <item>Sync</item>
+        <item>PWM</item>
+        <item>FM (Osc 2)</item>
+        <item>Зеркало</item>
+    </string-array>
+    <string-array name="arr_mod_sources">
+        <item>Выкл</item>
+        <item>LFO 1</item>
+        <item>LFO 2</item>
+        <item>LFO 3</item>
+        <item>Огиб. фильтра</item>
+        <item>Огиб. мод 3</item>
+        <item>Сила ноты</item>
+        <item>Слежение</item>
+    </string-array>
+    <string-array name="arr_mod_targets">
+        <item>Выкл</item>
+        <item>OSC 1 Позиция</item>
+        <item>OSC 1 Деформ.</item>
+        <item>OSC 2 Позиция</item>
+        <item>OSC 2 Деформ.</item>
+        <item>Высота (Pitch)</item>
+        <item>Срез фильтра</item>
+        <item>Резонанс</item>
+        <item>Панорама</item>
+        <item>Громкость</item>
+        <item>Унисон</item>
+    </string-array>
+    <string-array name="arr_dist_modes">
+        <item>Лампа</item>
+        <item>Клиппинг</item>
+        <item>Фолд</item>
+        <item>Биткраш</item>
     </string-array>
     <string-array name="arr_lfo_waves">
         <item>Синус</item>
@@ -148,6 +221,9 @@
         <item>Срез верхов крутой</item>
         <item>Срез низов</item>
         <item>Полосовой</item>
+        <item>Режектор</item>
+        <item>Гребенчатый</item>
+        <item>Формантный</item>
     </string-array>
     <string-array name="arr_filter_types">
         <item>Срез верхов</item>
@@ -213,6 +289,7 @@
     <string name="cat_fx">Эффекты</string>
     <string name="cat_synthwave">Синтвейв</string>
     <string name="cat_wavetable">Вейвтейбл</string>
+    <string name="cat_serum">Serum / Модерн</string>
 
     <string name="pre_init">Классическая пила</string>
     <string name="pre_deep_bass">Глубокий бас</string>
@@ -242,6 +319,12 @@
     <string name="pre_night_drive_pad">Пэд «Ночная трасса»</string>
     <string name="pre_vhs_pluck">VHS-плак</string>
     <string name="pre_wt_harmonic">Гармонический свип</string>
+    <string name="pre_serum_growl">Дабстеп-гроул</string>
+    <string name="pre_serum_future_saw">Future суперпила</string>
+    <string name="pre_serum_neuro_reese">Нейро-риз</string>
+    <string name="pre_serum_glass_pluck">Стеклянный плак</string>
+    <string name="pre_serum_hyper_lead">Гипер-лид</string>
+    <string name="pre_serum_choir_pad">Хоровой морф</string>
     <string name="pre_wt_vowel">Гласные облака</string>
     <string name="pre_wt_digital_bass">Цифровой бас</string>
     <string name="pre_wt_metal_pluck">Металлический щипок</string>

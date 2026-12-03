@@ -80,6 +80,8 @@ class StringSynth : Instrument() {
         val freq = FastMath.noteToFreq(pitch + octave * 12f).coerceIn(20f, sampleRate * 0.25f)
         val spread = 2f.pow(stereo * 7f / 1200f)
         v.pitch = pitch
+        v.currentPitch = pitch.toFloat()
+        v.gliding = false
         v.order = ++counter
         v.gate = true
         v.on = true
@@ -119,14 +121,55 @@ class StringSynth : Instrument() {
         }
     }
 
+    override fun slideTo(fromPitch: Int, toPitch: Int, durationFrames: Int, curve: Float, rateHz: Float) {
+        var anyGated = false
+        for (v in voices) if (v.on && v.gate) { anyGated = true; break }
+        for (v in voices) {
+            if (!v.on) continue
+            if (anyGated && !v.gate) continue
+            v.gliding = true
+            v.glideFromPitch = if (fromPitch >= 0) fromPitch.toFloat() else v.currentPitch
+            v.glideToPitch = toPitch.toFloat()
+            v.glideFrames = max(1, durationFrames)
+            v.glidePos = 0
+            v.glideCurve = curve
+            v.glideRateHz = rateHz
+            v.glideModPhase = 0f
+        }
+    }
+
     override fun reset() {
         for (v in voices) v.on = false
     }
 
     override fun render(outL: FloatArray, outR: FloatArray, offset: Int, count: Int) {
         val out = level * 0.75f
+        val spread = 2f.pow(stereo * 7f / 1200f)
         for (v in voices) {
             if (!v.on) continue
+            if (v.gliding) {
+                v.glidePos += count
+                val t = (v.glidePos.toFloat() / v.glideFrames).coerceIn(0f, 1f)
+                val shaped = FastMath.glideBias(t, v.glideCurve)
+                val vib = if (v.glideRateHz > 0.01f) {
+                    v.glideModPhase += v.glideRateHz * count / sampleRate
+                    if (v.glideModPhase >= 1f) v.glideModPhase -= v.glideModPhase.toInt()
+                    FastMath.sin01(v.glideModPhase) * 0.35f * (1f - t * 0.5f)
+                } else 0f
+                val targetPitch = if (v.glidePos >= v.glideFrames) {
+                    v.gliding = false
+                    v.pitch = v.glideToPitch.toInt()
+                    v.glideToPitch
+                } else {
+                    v.glideFromPitch + (v.glideToPitch - v.glideFromPitch) * shaped + vib
+                }
+                v.currentPitch = targetPitch
+                val f = FastMath.noteToFreq(targetPitch + octave * 12f).coerceIn(20f, sampleRate * 0.25f)
+                v.freq = f
+                v.periodL = sampleRate / (f / spread)
+                v.periodR = sampleRate / (f * spread)
+                v.setDecay(if (v.gate) sustainTime else releaseTime, bright)
+            }
             val peak = v.render(outL, outR, offset, count, out)
             // rung out: free the voice (counted in time, so it does not depend on the size of the blocks)
             if (peak < SILENCE) {
@@ -150,6 +193,15 @@ class StringSynth : Instrument() {
         var on = false
         var gate = false
         var pitch = 0
+        var currentPitch = 60f
+        var gliding = false
+        var glideFromPitch = 60f
+        var glideToPitch = 60f
+        var glidePos = 0
+        var glideFrames = 1
+        var glideCurve = 0f
+        var glideRateHz = 0f
+        var glideModPhase = 0f
         var order = 0L
         var freq = 440f
         var panL = 1f

@@ -4,8 +4,10 @@ import android.content.res.Resources
 import jxpix.proger.mps.R
 import jxpix.proger.mps.engine.ParamSpec
 import jxpix.proger.mps.engine.ParamUnit
+import jxpix.proger.mps.model.NoteNotation
 import jxpix.proger.mps.model.faderToDb
 import jxpix.proger.mps.model.noteName
+import jxpix.proger.mps.model.notePitchName
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -17,7 +19,17 @@ object Fmt {
 
     private fun signed(v: Int): String = if (v > 0) "+$v" else if (v < 0) "−${-v}" else "0"
 
-    fun param(spec: ParamSpec, value: Float, res: Resources): String {
+    fun note(pitch: Int, notation: NoteNotation, res: Resources): String {
+        val solfege = if (notation == NoteNotation.SOLFEGE) res.getStringArray(R.array.arr_solfege_notes) else null
+        return noteName(pitch, notation, solfege)
+    }
+
+    fun notePitch(pitch: Int, notation: NoteNotation, res: Resources): String {
+        val solfege = if (notation == NoteNotation.SOLFEGE) res.getStringArray(R.array.arr_solfege_notes) else null
+        return notePitchName(pitch, notation, solfege)
+    }
+
+    fun param(spec: ParamSpec, value: Float, res: Resources, notation: NoteNotation = NoteNotation.LETTERS): String {
         if (spec.isChoice) {
             val names = res.getStringArray(spec.choicesRes)
             return names.getOrElse(value.roundToInt().coerceIn(0, names.size - 1)) { "" }
@@ -46,7 +58,7 @@ object Fmt {
             ParamUnit.CENTS -> res.getString(R.string.unit_ct, signed(value.roundToInt()))
             ParamUnit.OCTAVES -> signed(value.roundToInt())
             ParamUnit.RATIO -> num(value, 1) + ":1"
-            ParamUnit.NOTE -> noteName(value.roundToInt())
+            ParamUnit.NOTE -> note(value.roundToInt(), notation, res)
             ParamUnit.INT -> value.roundToInt().toString()
             // an angle to either side carries its sign, a plain amount of degrees does not
             ParamUnit.DEGREES -> (if (spec.min < 0f) signed(value.roundToInt()) else value.roundToInt().toString()) + "°"

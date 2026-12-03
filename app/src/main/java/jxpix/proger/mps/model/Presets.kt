@@ -80,6 +80,7 @@ object Presets {
     private val FX = R.string.cat_fx
     private val SYNTHWAVE = R.string.cat_synthwave
     private val WAVETABLE = R.string.cat_wavetable
+    private val SERUM = R.string.cat_serum
 
     val synth: List<Preset> = listOf(
         synth("init", R.string.pre_init, LEAD),
@@ -323,6 +324,77 @@ object Presets {
             "osc1Wave" to TRI, "osc2Wave" to NOISE, "osc2Level" to 0.25f, "unison" to 3f, "uniDetune" to 0.4f,
             "uniSpread" to 1f, "filterType" to HP, "cutoff" to 700f, "resonance" to 0.2f,
             *amp(0.8f, 1f, 0.8f, 1.8f), "lfoRate" to 0.4f, "lfoCutoff" to 0.2f, "level" to 0.55f,
+        ),
+
+        // ------------------------------------------------------------ Serum wavetable suite
+        synth(
+            "serum_growl", R.string.pre_serum_growl, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 5f, "osc1Position" to 0.3f, "osc1Warp" to 5f, "osc1WarpAmt" to 0.45f,
+            "osc2Wave" to WT, "osc2Table" to 4f, "osc2Position" to 0.5f, "osc2Oct" to -1f, "osc2Level" to 0.35f,
+            "subLevel" to 0.45f, "unison" to 3f, "uniDetune" to 0.24f, "uniSpread" to 0.55f, "uniRand" to 0.2f,
+            "filterType" to 6f, "cutoff" to 580f, "resonance" to 0.55f, "envAmount" to 0.28f,
+            *amp(0.004f, 0.4f, 0.82f, 0.14f), *flt(0.01f, 0.35f, 0.25f, 0.15f),
+            "lfoWave" to 0f, "lfoRate" to 3.2f,
+            "mod1Src" to 1f, "mod1Dst" to 1f, "mod1Amt" to 0.45f,
+            "mod2Src" to 1f, "mod2Dst" to 6f, "mod2Amt" to 0.35f,
+            "fxDistMode" to 0f, "fxDistDrive" to 0.4f, "fxDistMix" to 0.45f, "fxOttMix" to 0.55f,
+            "mode" to MONO, "glide" to 0.12f, "level" to 0.65f,
+        ),
+        synth(
+            "serum_future_saw", R.string.pre_serum_future_saw, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 6f, "osc1Position" to 0.68f, "osc1Warp" to 1f, "osc1WarpAmt" to 0.22f,
+            "osc2Wave" to SAW, "osc2Oct" to 1f, "osc2Level" to 0.35f, "osc2Detune" to 9f,
+            "unison" to 5f, "uniDetune" to 0.42f, "uniSpread" to 0.92f, "uniRand" to 0.65f,
+            "filterType" to LP12, "cutoff" to 4800f, "resonance" to 0.16f, "envAmount" to 0.26f,
+            *amp(0.008f, 0.45f, 0.78f, 0.36f), *flt(0.006f, 0.35f, 0.45f, 0.3f),
+            "fxDimMix" to 0.35f, "fxOttMix" to 0.4f, "fxReverbMix" to 0.25f, "level" to 0.58f,
+        ),
+        synth(
+            "serum_neuro_reese", R.string.pre_serum_neuro_reese, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 8f, "osc1Position" to 0.45f, "osc1Warp" to 4f, "osc1WarpAmt" to 0.35f,
+            "osc2Wave" to WT, "osc2Table" to 0f, "osc2Position" to 0.72f, "osc2Detune" to 16f, "osc2Level" to 0.55f,
+            "subLevel" to 0.5f, "unison" to 3f, "uniDetune" to 0.32f, "uniSpread" to 0.6f, "uniRand" to 0.15f,
+            "filterType" to 4f, "cutoff" to 950f, "resonance" to 0.45f,
+            *amp(0.008f, 0.35f, 0.88f, 0.16f),
+            "lfoRate" to 0.45f, "lfo2Wave" to 1f, "lfo2Rate" to 1.6f,
+            "mod1Src" to 1f, "mod1Dst" to 1f, "mod1Amt" to 0.38f,
+            "mod2Src" to 2f, "mod2Dst" to 6f, "mod2Amt" to 0.42f,
+            "fxDistMode" to 0f, "fxDistDrive" to 0.55f, "fxDistMix" to 0.5f, "fxChorusMix" to 0.25f, "fxOttMix" to 0.45f,
+            "mode" to LEGATO, "glide" to 0.18f, "level" to 0.62f,
+        ),
+        synth(
+            "serum_glass_pluck", R.string.pre_serum_glass_pluck, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 7f, "osc1Position" to 0.35f, "osc1Warp" to 6f, "osc1WarpAmt" to 0.25f,
+            "osc2Wave" to WT, "osc2Table" to 0f, "osc2Position" to 0.2f, "osc2Oct" to 1f, "osc2Level" to 0.28f,
+            "unison" to 3f, "uniDetune" to 0.18f, "uniSpread" to 0.75f, "uniRand" to 0f,
+            "filterType" to LP12, "cutoff" to 3600f, "resonance" to 0.18f, "envAmount" to 0.36f,
+            *amp(0.002f, 0.42f, 0.05f, 0.32f), *flt(0.002f, 0.26f, 0.04f, 0.25f),
+            "env3Attack" to 0.002f, "env3Decay" to 0.22f, "env3Sustain" to 0f,
+            "mod1Src" to 5f, "mod1Dst" to 1f, "mod1Amt" to 0.48f,
+            "fxDelayMix" to 0.25f, "fxReverbMix" to 0.28f, "velSens" to 0.65f, "level" to 0.56f,
+        ),
+        synth(
+            "serum_hyper_lead", R.string.pre_serum_hyper_lead, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 3f, "osc1Position" to 0.52f, "osc1Warp" to 3f, "osc1WarpAmt" to 0.32f,
+            "osc2Wave" to WT, "osc2Table" to 4f, "osc2Position" to 0.6f, "osc2Semi" to 7f, "osc2Level" to 0.26f,
+            "unison" to 5f, "uniDetune" to 0.36f, "uniSpread" to 0.85f, "uniRand" to 0.3f,
+            "filterType" to LP12, "cutoff" to 6800f, "resonance" to 0.15f,
+            *amp(0.004f, 0.3f, 0.85f, 0.22f),
+            "lfoRate" to 5.5f, "lfoPitch" to 0.06f,
+            "mod1Src" to 5f, "mod1Dst" to 2f, "mod1Amt" to 0.35f,
+            "fxDimMix" to 0.4f, "fxOttMix" to 0.45f, "fxDelayMix" to 0.2f,
+            "mode" to LEGATO, "glide" to 0.09f, "level" to 0.56f,
+        ),
+        synth(
+            "serum_choir_pad", R.string.pre_serum_choir_pad, SERUM,
+            "osc1Wave" to WT, "osc1Table" to 9f, "osc1Position" to 0.25f,
+            "osc2Wave" to WT, "osc2Table" to 2f, "osc2Position" to 0.6f, "osc2Oct" to 1f, "osc2Level" to 0.32f,
+            "unison" to 5f, "uniDetune" to 0.32f, "uniSpread" to 0.95f, "uniRand" to 0.85f,
+            "filterType" to LP12, "cutoff" to 3400f, "resonance" to 0.12f,
+            *amp(0.45f, 1.0f, 0.84f, 1.1f),
+            "lfoRate" to 0.22f,
+            "mod1Src" to 1f, "mod1Dst" to 1f, "mod1Amt" to 0.45f,
+            "fxChorusMix" to 0.35f, "fxReverbMix" to 0.45f, "level" to 0.5f,
         ),
     )
 
